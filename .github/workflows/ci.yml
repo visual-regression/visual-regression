@@ -35,7 +35,7 @@ jobs:
       # On push the filter diffs commits locally; on pull_request it uses the API.
       - uses: actions/checkout@v7
         if: github.event_name != 'pull_request'
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           predicate-quantifier: every
@@ -49,7 +49,7 @@ jobs:
       # (the manifest package converts, the viewer renders), its example, the harness
       # or this workflow trigger it. The lockfile is left out on purpose: a
       # lockfile-only bump would run every tool.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: e2e
         with:
           filters: |
