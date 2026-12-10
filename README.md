@@ -12,6 +12,7 @@
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [`packages/visual-regression-manifest`](packages/visual-regression-manifest) | The `visual-regression-manifest` format: JSON Schema, TypeScript types, reader, writer, merger and converters from other tools' output. |
 | [`packages/visual-regression-viewer`](packages/visual-regression-viewer)     | The `visual-regression-viewer` command: reads the manifests of a run, serves a review page for it or writes it to a folder.             |
+| [`packages/visual-regression-compare`](packages/visual-regression-compare)   | The `visual-regression-compare` command and library: compares folders of screenshots with their baselines and writes the run manifest.  |
 | `apps/site`                                                                  | The visual-regression.dev site (Docus, statically generated).                                                                           |
 
 Maintained by the [pixsame](https://pixsame.com) team. Contributions from every visual regression tool are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
