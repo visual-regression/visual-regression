@@ -140,8 +140,10 @@ const toggle = (id: string) => {
                 target="_blank"
                 rel="noopener"
                 class="underline"
-                >{{ sourceLabel(source) }}</a
-              ><span v-if="i < t.sources.length - 1">, </span> </template
+                >{{ sourceLabel(source) }}</a><span
+                v-if="i < t.sources.length - 1"
+                >,
+              </span> </template
             >.
             <a
               :href="`https://github.com/visual-regression/visual-regression/edit/main/apps/site/data/tools/${t.stem?.split('/').pop()}.yml`"
