@@ -59,8 +59,12 @@ describe('unzipInto', () => {
 
   it('refuses a zip that declares more than it may unpack to', async () => {
     const dir = await tmpDir();
+    // stored entries: fflate itself refuses a deflated entry that declares over 1032 times its packed size
     const zip = declareSize(
-      zipSync({ 'a.bin': text('a'), 'b.bin': text('b'), 'c.bin': text('c') }),
+      zipSync(
+        { 'a.bin': text('a'), 'b.bin': text('b'), 'c.bin': text('c') },
+        { level: 0 },
+      ),
       Math.ceil(MAX_UNZIPPED_BYTES / 2),
     );
     expect(() => unzipInto(zip, dir)).toThrow(/unpacks to more than/);
