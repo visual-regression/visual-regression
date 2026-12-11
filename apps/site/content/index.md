@@ -131,7 +131,7 @@ Once the basics are in place, the place to continue.
 Compare the tools
 
 #description
-Four tools as a sample: two local runners, a hosted service and a self-contained tool. The full comparison has every tool.
+A sample of four. The full comparison has every tool.
 
 #default
 :tools-teaser
