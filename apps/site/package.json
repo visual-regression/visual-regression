@@ -27,13 +27,13 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.4.0",
-    "@nuxt/content": "^3.16.2",
+    "@nuxt/content": "^3.17.0",
     "@nuxt/kit": "^4.6.1",
     "@types/resemblejs": "4.1.3",
     "esbuild": "0.28.2",
-    "playwright": "1.65.0",
+    "playwright": "1.65.2",
     "vitest": "4.1.12",
-    "wrangler": "4.160.0",
+    "wrangler": "4.172.1",
     "yaml": "^2.9.1"
   }
 }
