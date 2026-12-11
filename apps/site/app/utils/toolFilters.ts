@@ -248,14 +248,15 @@ export const filtersFromQuery = (query: Query): CompareFilters => {
     }
   }
   const category = String(query.category ?? '');
-  if (category in TOOL_CATEGORIES) filters.category = category as ToolCategory;
+  if (Object.hasOwn(TOOL_CATEGORIES, category))
+    filters.category = category as ToolCategory;
   for (const [field, param] of entries(FLAGS)) {
     filters[field] = query[param] === '1';
   }
   for (const [field, param] of entries(COST_PARAMS)) {
     const value = Number(query[param]);
     const given = typeof query[param] === 'string' && query[param] !== '';
-    if (given && Number.isFinite(value) && value >= 0) {
+    if (given && Number.isFinite(value) && value >= 0 && value <= 1e9) {
       filters.cost[field] = value;
     }
   }
