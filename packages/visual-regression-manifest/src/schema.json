@@ -554,7 +554,7 @@
           "type": ["string", "null"]
         },
         "width": {
-          "description": "Width of the image in pixels. The writers in this package read it from the PNG header when the runner does not pass it.",
+          "description": "Width of the image in pixels. The converters in this package read it from the PNG header; the writers record it only when the runner passes it.",
           "type": "integer",
           "minimum": 0
         },

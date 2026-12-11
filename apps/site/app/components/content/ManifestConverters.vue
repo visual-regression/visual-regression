@@ -29,7 +29,7 @@ const items = computed(() =>
 
 <template>
   <span>
-    <template v-for="(item, i) in items" :key="item.to">
+    <template v-for="(item, i) in items" :key="`${item.to}-${i}`">
       <template v-if="i > 0">{{ i === items.length - 1 ? ' and ' : ', ' }}</template>
       <NuxtLink :to="item.to" class="font-medium text-primary hover:underline">
         <template v-for="(part, j) in item.parts" :key="j">
