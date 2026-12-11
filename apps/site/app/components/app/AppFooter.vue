@@ -1,32 +1,15 @@
 <script setup lang="ts">
-import type { ContentNavigationItem } from '@nuxt/content';
-
 const appConfig = useAppConfig();
-const navigation = inject<Ref<ContentNavigationItem[]>>('navigation');
-
-const childrenOf = (path: string) =>
-  (navigation?.value.find((item) => item.path === path)?.children ?? []).map(
-    (child) => ({ label: child.title, to: child.path }),
-  );
+const { navigation } = useSiteNavigation();
 
 const columns = computed(() => [
-  {
-    label: 'Learn',
-    children: [
-      ...childrenOf('/learn'),
-      { label: 'Deep dives', to: '/deep-dives/diff-engines' },
-    ],
-  },
-  { label: 'Manifest standard', children: childrenOf('/manifest') },
-  {
-    label: 'Tools',
-    children: [
-      { label: 'Compare the tools', to: '/compare' },
-      { label: 'Diff algorithms', to: '/diff-algorithms' },
-      { label: 'Image diff', to: '/image-diff' },
-      { label: 'Viewer', to: '/viewer' },
-    ],
-  },
+  ...navigation.value.map((group) => ({
+    label: group.title,
+    children: flattenSitePages(group.children).map((page) => ({
+      label: page.title,
+      to: page.path,
+    })),
+  })),
   {
     label: 'Project',
     children: [
@@ -46,7 +29,7 @@ const columns = computed(() => [
   <UFooter>
     <template #top>
       <UContainer>
-        <UFooterColumns :columns="columns" />
+        <UFooterColumns aria-label="Footer" :columns="columns" />
       </UContainer>
     </template>
 

@@ -2,7 +2,7 @@
   "name": "@visual-regression/site",
   "private": true,
   "type": "module",
-  "description": "visual-regression.dev: learn visual regression testing, compare the tools, and the visual-regression-manifest spec. Statically generated with Docus.",
+  "description": "Learn visual regression testing, compare the tools and diff algorithms, and read the specification of the run manifest, a JSON file any tool can write and any review tool can read.",
   "scripts": {
     "dev": "nuxt dev",
     "build": "nuxt generate",

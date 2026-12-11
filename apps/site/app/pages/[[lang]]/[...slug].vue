@@ -1,12 +1,13 @@
 <!--
-  Copy of docus/app/pages/[[lang]]/[...slug].vue (docus 5.14). Only the
-  <UContentSurround> block differs: Docus renders it without slots, and the
-  "Previous / Next chapter" label has to be real, translatable text.
+  Copy of docus/app/pages/[[lang]]/[...slug].vue (docus 5.15). What differs:
+  the headline, breadcrumbs and previous/next come from the site structure
+  (useSiteNavigation) and previous/next stays inside the current section; the
+  "Edit this page" links sit between two separators instead of inside one.
   Re-diff against the layer when upgrading docus.
 -->
 <script setup lang="ts">
 import { kebabCase } from 'scule';
-import type { ContentNavigationItem, Collections } from '@nuxt/content';
+import type { Collections } from '@nuxt/content';
 import { findPageHeadline } from '@nuxt/content/utils';
 import type { DocsPage } from '#layers/docus/app/types';
 
@@ -21,10 +22,16 @@ const route = useRoute();
 const { locale, isEnabled, t } = useDocusI18n();
 const { isOpen } = useAssistant();
 const appConfig = useAppConfig();
-const navigation = inject<Ref<ContentNavigationItem[]>>('navigation');
+const { navigation, section } = useSiteNavigation();
 const collectionName = computed(() =>
   isEnabled.value ? `docs_${getLocaleKey(locale.value)}` : 'docs',
 );
+
+// Previous and next page inside the current section only.
+const isLearn = section.value?.path === '/learn';
+const sectionPages = flattenSitePages(section.value?.children);
+const pageIndex = sectionPages.findIndex((item) => item.path === route.path);
+const neighbors = [sectionPages[pageIndex - 1], sectionPages[pageIndex + 1]];
 
 const [{ data: page }, { data: surround }] = await Promise.all([
   useAsyncData(
@@ -34,13 +41,24 @@ const [{ data: page }, { data: surround }] = await Promise.all([
         .path(route.path)
         .first() as Promise<DocsPage>,
   ),
-  useAsyncData(`${kebabCase(route.path)}-surround`, () => {
-    return queryCollectionItemSurroundings(
-      collectionName.value as keyof Collections,
-      route.path,
-      {
-        fields: ['description'],
-      },
+  useAsyncData(`${kebabCase(route.path)}-surround`, async () => {
+    const paths = neighbors.flatMap((item) => (item ? [item.path] : []));
+    const pages = paths.length
+      ? await queryCollection('docs')
+          .where('path', 'IN', paths)
+          .select('path', 'description')
+          .all()
+      : [];
+    return neighbors.map((item) =>
+      item
+        ? {
+            path: item.path,
+            title: item.title,
+            description:
+              pages.find((found) => found.path === item.path)?.description ??
+              (item.description as string | undefined),
+          }
+        : null,
     );
   }),
 ]);
@@ -56,9 +74,11 @@ if (!page.value) {
 const title = page.value.seo?.title || page.value.title;
 const description = page.value.seo?.description || page.value.description;
 
-const headline = ref(findPageHeadline(navigation?.value, page.value?.path));
+const headline = ref(findPageHeadline(navigation.value, page.value?.path));
 const breadcrumbs = computed(() =>
-  findPageBreadcrumbs(navigation?.value, page.value?.path || ''),
+  findPageBreadcrumbs(navigation.value, page.value?.path || '')?.filter(
+    (item) => !VIRTUAL_SECTIONS.includes(item.path),
+  ),
 );
 
 useSeo({
@@ -69,13 +89,10 @@ useSeo({
     string | undefined,
   breadcrumbs,
 });
-watch(
-  () => navigation?.value,
-  () => {
-    headline.value =
-      findPageHeadline(navigation?.value, page.value?.path) || headline.value;
-  },
-);
+watch(navigation, () => {
+  headline.value =
+    findPageHeadline(navigation.value, page.value?.path) || headline.value;
+});
 
 defineOgImage('Docs', {
   headline: headline.value,
@@ -128,8 +145,14 @@ const editLink = computed(() => {
     <UPageBody>
       <ContentRenderer v-if="page" :value="page" />
 
-      <USeparator v-if="github">
-        <div class="flex items-center gap-2 text-sm text-muted">
+      <div
+        v-if="github"
+        class="flex items-center gap-x-3 gap-y-1 max-sm:flex-wrap max-sm:justify-center"
+      >
+        <USeparator class="flex-1 max-sm:hidden" />
+        <div
+          class="flex items-center gap-2 text-sm text-muted max-sm:flex-wrap max-sm:justify-center"
+        >
           <UButton
             variant="link"
             color="neutral"
@@ -154,15 +177,17 @@ const editLink = computed(() => {
             </UButton>
           </template>
         </div>
-      </USeparator>
+        <USeparator class="flex-1 max-sm:hidden" />
+      </div>
       <UContentSurround
+        v-if="surround?.some(Boolean)"
         as="nav"
-        aria-label="Chapter navigation"
+        :aria-label="isLearn ? 'Chapter navigation' : 'Previous and next page'"
         :surround="surround"
       >
         <template #link-leading="{ link }">
           <template v-if="link.path === surround?.[1]?.path">
-            <span>Next chapter</span>
+            <span>{{ isLearn ? 'Next chapter' : 'Next' }}</span>
             <UIcon
               name="i-lucide-arrow-right"
               class="size-4 shrink-0"
@@ -175,7 +200,7 @@ const editLink = computed(() => {
               class="size-4 shrink-0"
               aria-hidden="true"
             />
-            <span>Previous chapter</span>
+            <span>{{ isLearn ? 'Previous chapter' : 'Previous' }}</span>
           </template>
         </template>
       </UContentSurround>

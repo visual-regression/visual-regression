@@ -93,7 +93,7 @@ const reset = () => CAUSES.forEach((c) => ((on[c.key] = false), (fixed[c.key] = 
 
       <div class="flex flex-wrap items-center gap-2">
         <p v-if="result" class="rounded-md border border-default bg-elevated px-3 py-2 font-mono text-xs">
-          <span :class="passed ? 'text-success' : 'text-error'">{{ passed ? 'passed' : 'failed' }}</span>
+          <span :class="passed ? 'text-green-700 dark:text-success' : 'text-error'">{{ passed ? 'passed' : 'failed' }}</span>
           · {{ pct(result.ratio) }} of pixels differ · allowed {{ pct(MAX_RATIO) }}
         </p>
         <UButton size="xs" variant="outline" color="neutral" class="ml-auto" @click="everythingOn">Break everything</UButton>

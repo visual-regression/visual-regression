@@ -8,3 +8,34 @@ summary {
 button:disabled {
   cursor: not-allowed;
 }
+
+/* As text on white the primary green is only 2.5:1. In light mode, text set in
+   it uses the 700 shade (above 4.5:1); fills, borders and dark mode keep the
+   bright green. */
+:root:not(.dark) .text-primary {
+  color: var(--ui-color-primary-700);
+}
+
+/* "Skip to content" (AppHeader.vue): off screen until it receives focus. */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--ui-bg);
+  color: var(--ui-text-highlighted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow:
+    0 0 0 1px var(--ui-border),
+    0 10px 15px -3px rgb(0 0 0 / 0.1);
+  transform: translateY(-300%);
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
