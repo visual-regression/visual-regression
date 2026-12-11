@@ -19,10 +19,15 @@ import { makePng } from './test-utils';
 import type { Plugin, Reporter } from './types';
 
 let dir: tmp.DirectoryResult;
+const comparers: Comparer[] = [];
 beforeEach(async () => {
   dir = await tmp.dir({ unsafeCleanup: true });
 });
-afterEach(() => dir.cleanup());
+afterEach(async () => {
+  // an open comparer still owes a delayed manifest write, which would land in the directory while it is removed
+  await Promise.all(comparers.splice(0).map((comparer) => comparer.close()));
+  await dir.cleanup();
+});
 
 const file = (...parts: string[]) => path.join(dir.path, ...parts);
 const put = (name: string, bytes: Uint8Array) => {
@@ -31,8 +36,8 @@ const put = (name: string, bytes: Uint8Array) => {
 };
 const exists = (name: string) => fs.existsSync(file(name));
 
-const make = (options: Partial<ComparerOptions> = {}): Comparer =>
-  createComparer({
+const make = (options: Partial<ComparerOptions> = {}): Comparer => {
+  const comparer = createComparer({
     store: fsStore({
       baselineDir: file('base'),
       actualDir: file('in'),
@@ -42,6 +47,9 @@ const make = (options: Partial<ComparerOptions> = {}): Comparer =>
     concurrency: 1,
     ...options,
   });
+  comparers.push(comparer);
+  return comparer;
+};
 
 describe('compareImage', () => {
   it('passes an identical image and leaves no review files', async () => {
