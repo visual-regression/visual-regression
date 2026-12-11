@@ -167,7 +167,10 @@ const invalidEntries = (folder: string, schema: z.ZodTypeAny) => {
     });
 };
 
-const invalid = invalidEntries('tools', toolSchema.strict());
+const invalid = [
+  ...invalidEntries('tools', toolSchema.strict()),
+  ...invalidEntries('pricing', pricingSchema.strict()),
+];
 if (invalid.length) {
   throw new Error(`Invalid comparison data:\n${invalid.join('\n')}`);
 }
