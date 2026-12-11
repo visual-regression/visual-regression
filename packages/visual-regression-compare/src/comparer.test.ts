@@ -25,7 +25,9 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   // an open comparer still owes a delayed manifest write, which would land in the directory while it is removed
-  await Promise.all(comparers.splice(0).map((comparer) => comparer.close()));
+  await Promise.allSettled(
+    comparers.splice(0).map((comparer) => comparer.close()),
+  );
   await dir.cleanup();
 });
 
