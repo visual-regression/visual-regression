@@ -17,11 +17,13 @@ runners:
 diffEngine: server-side
 reviewSurface:
   - web-app
-  - pr
 baselineStorage: service
 pricingModel: custom
 machineReadableResults: none-cloud
 manifestSupport: none
-lastVerified: '2026-10-13'
+notes:
+  - Review happens in the Sauce Labs app. A pull request can be blocked from CI; the Sauce Visual CLI's build status command fails while diffs are detected and not approved.
+lastVerified: '2026-12-11'
 sources:
   - https://docs.saucelabs.com/visual-testing/workflows/api-lifecycle/
+  - https://docs.saucelabs.com/visual-testing/workflows/ci/

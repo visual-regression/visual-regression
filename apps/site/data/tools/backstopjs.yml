@@ -2,6 +2,9 @@ name: BackstopJS
 website: https://github.com/garris/BackstopJS
 summary: Standalone tool that screenshots a list of URLs and selectors in Puppeteer or Playwright, compares them with Resemble.js and writes HTML, JSON and JUnit reports.
 category: runner-integration
+discontinued:
+  message: The README says BackstopJS needs a new maintainer or owner; the last release, 6.3.25, is from September 2024.
+  url: https://github.com/garris/BackstopJS#readme
 openSource: true
 license: MIT
 selfHostable: true
@@ -16,8 +19,9 @@ pricingModel: free
 machineReadableResults: json-report
 manifestSupport: converter
 notes:
-  - The HTML report has an approve button that copies test bitmaps over references.
+  - backstop approve copies test bitmaps over references; the approve button in the HTML report works only while the backstop remote service is running.
   - Scenarios are configured in backstop.json, not written as tests.
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-11'
 sources:
   - https://github.com/garris/BackstopJS
+  - https://www.npmjs.com/package/backstopjs

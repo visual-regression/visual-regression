@@ -1,6 +1,8 @@
 import { defineCollection, defineContentConfig, z } from '@nuxt/content';
 import { useNuxt } from '@nuxt/kit';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse } from 'yaml';
 
 const { options } = useNuxt();
 
@@ -45,10 +47,14 @@ export const toolSchema = z.object({
     'per-seat',
     'custom',
   ]),
-  /** What a tool running after the tests can read. */
+  /**
+   * What a tool running after the tests can read from disk. `junit-report`:
+   * a JUnit XML file with the outcome per screenshot or per build.
+   */
   machineReadableResults: z.enum([
     'manifest',
     'json-report',
+    'junit-report',
     'images-only',
     'none-cloud',
     'none',
@@ -143,6 +149,28 @@ export const pricingSchema = z.object({
   /** Hand-written context, preserved by the script. */
   notes: z.array(z.string()).optional(),
 });
+
+// Nuxt Content only derives table columns from a schema; it never checks the
+// data against it, so a note that YAML parsed as a map would reach the page.
+const invalidEntries = (folder: string, schema: z.ZodTypeAny) => {
+  const directory = join(options.rootDir, 'data', folder);
+  return readdirSync(directory)
+    .filter((file) => file.endsWith('.yml'))
+    .flatMap((file) => {
+      const data = parse(readFileSync(join(directory, file), 'utf8'));
+      const result = schema.safeParse(data);
+      if (result.success) return [];
+      return result.error.issues.map(
+        (issue) =>
+          `data/${folder}/${file}: ${issue.path.join('.')}: ${issue.message}`,
+      );
+    });
+};
+
+const invalid = invalidEntries('tools', toolSchema.strict());
+if (invalid.length) {
+  throw new Error(`Invalid comparison data:\n${invalid.join('\n')}`);
+}
 
 export default defineContentConfig({
   collections: {

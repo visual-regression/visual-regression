@@ -13,7 +13,7 @@ runners:
   - Puppeteer
   - WebdriverIO
   - any (argos upload of a folder)
-diffEngine: server-side pixel comparison with a threshold option
+diffEngine: iris, Argos's open-source pixel comparison, run server-side; diff presets or custom detectors (--diff)
 reviewSurface:
   - pr
   - web-app
@@ -23,8 +23,11 @@ machineReadableResults: none-cloud
 manifestSupport: none
 notes:
   - argos upload takes a directory of PNG or JPEG files, the reference branch and parallel-run options; the diff happens in the service.
+  - Results stay in the service, but the CLI can fetch them afterwards; argos build snapshots --json prints each diff with its status, score, mask URL and files.
+  - The --diff option replaces --threshold, which is deprecated.
   - The platform is open source; a documented self-hosting path was not found at the time of writing.
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-11'
 sources:
-  - https://argos-ci.com/docs/argos-cli
+  - https://argos-ci.com/docs/reference/argos-command-line-interface-cli
+  - https://argos-ci.com/docs/diff-algorithm
   - https://github.com/argos-ci/argos

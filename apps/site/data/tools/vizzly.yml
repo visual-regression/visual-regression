@@ -22,8 +22,8 @@ pricingModel: freemium
 machineReadableResults: json-report
 manifestSupport: generic
 notes:
-  - TDD mode writes a .vizzly folder with screenshots and diffs and can print JSON context.
-lastVerified: '2026-10-13'
+  - TDD mode writes local state and an HTML report under .vizzly; vizzly tdd screenshots list --json prints the captures of the latest local run.
+lastVerified: '2026-12-11'
 sources:
-  - https://docs.vizzly.dev/integration/cli/upload
+  - https://docs.vizzly.dev/features/local-development/
   - https://github.com/vizzly-testing/cli

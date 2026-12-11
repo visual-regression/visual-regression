@@ -9,7 +9,10 @@ runners:
   - Storybook
   - Playwright
   - Cypress
-  - Puppeteer
+  - Vitest (browser mode)
+  - WebdriverIO
+  - Selenium
+  - page list
   - any (image API)
 diffEngine: server-side
 reviewSurface:
@@ -21,8 +24,9 @@ machineReadableResults: none-cloud
 manifestSupport: none
 notes:
   - An on-premise bundle is sold for teams that need to keep images inside their network.
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-11'
 sources:
+  - https://docs.happo.io/docs/getting-started
   - https://happo.io/docs/api
   - https://docs.happo.io/docs/image-api
   - https://happo.io/blog/total-control-and-security-with-happo-on-premise-solutions

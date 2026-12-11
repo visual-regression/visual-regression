@@ -16,7 +16,9 @@ pricingModel: free
 machineReadableResults: images-only
 manifestSupport: generic
 notes:
-  - The documentation site was unreachable when this entry was checked; details come from the repository README.
-lastVerified: '2026-10-13'
+  - The last release, 1.5.0, is from January 2025; the README lists the maintenance status as active.
+lastVerified: '2026-12-11'
 sources:
   - https://github.com/FormidableLabs/react-native-owl
+  - https://nearform.com/open-source/react-native-owl/
+  - https://www.npmjs.com/package/react-native-owl

@@ -1,5 +1,5 @@
 name: cypress-image-diff-js
-website: https://github.com/uktrade/cypress-image-diff
+website: https://github.com/haim-io/cypress-image-diff
 summary: Cypress plugin that keeps baseline, comparison and diff folders and writes a JSON plus HTML report per run.
 category: runner-integration
 openSource: true
@@ -18,6 +18,6 @@ manifestSupport: converter
 notes:
   - The JSON report lists suites and tests with baselinePath, comparisonPath, diffPath, percentage and failureThreshold; fromCypressImageDiff in visual-regression-manifest converts it.
   - The reported percentage is the square root of the share of differing pixels, and the threshold is on the same scale.
-lastVerified: '2026-11-05'
+lastVerified: '2026-12-11'
 sources:
-  - https://github.com/uktrade/cypress-image-diff
+  - https://github.com/haim-io/cypress-image-diff
