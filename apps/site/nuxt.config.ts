@@ -3,6 +3,21 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  // The dark code theme (material-theme-palenight) colors comments #676E95,
+  // 3:1 on the code block background; #9097BD is 5.2:1. Replaced in the parsed
+  // pages, because passing a changed theme object would ship it in every page.
+  hooks: {
+    'content:file:afterParse'({ content }) {
+      if (!content.body) return;
+      content.body = JSON.parse(
+        JSON.stringify(content.body).replaceAll(
+          '--shiki-dark:#676E95',
+          '--shiki-dark:#9097BD',
+        ),
+      );
+    },
+  },
+
   site: {
     url: 'https://visual-regression.dev',
     name: 'visual-regression.dev',
