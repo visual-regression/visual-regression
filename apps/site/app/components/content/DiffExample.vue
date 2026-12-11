@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One measured example: the two images, what each default engine made of them
+// One measured example: the two images, what each default algorithm made of them
 // (its headline figure and the diff image it drew), and a link that opens
 // the pair in the image diff tool.
 import { algorithms } from '~/lib/diff-guide';

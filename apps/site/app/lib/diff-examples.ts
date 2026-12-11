@@ -2,6 +2,7 @@
 // written by scripts/make-diff-examples.mjs from the engines the image diff
 // tool runs. Everything the guide quotes comes through here.
 import data from '~~/data/diff-examples.json';
+import { zero } from './image-diff/format';
 
 export interface Figures {
   mismatch: number;
@@ -63,7 +64,7 @@ const percent = (ratio: number) =>
 export const figure = (pairId: string, configId: string) => {
   const f = pairById(pairId).results[configId];
   if (!f) throw new Error(`No result for ${configId} on ${pairId}`);
-  return f.primary?.value ?? percent(f.ratio);
+  return zero(f.primary?.value ?? percent(f.ratio));
 };
 
 /** One field of a result, for prose: `ms`, `px`, `bits` or the headline `value` */
@@ -72,7 +73,6 @@ export const field = (pairId: string, configId: string, name: string) => {
   if (!f) throw new Error(`No result for ${configId} on ${pairId}`);
   if (name === 'ms') return `${f.medianMs} ms`;
   if (name === 'px') return f.mismatch.toLocaleString('en-US');
-  if (name === 'ssim') return f.primary?.value ?? '';
   return figure(pairId, configId);
 };
 

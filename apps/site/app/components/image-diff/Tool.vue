@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The online image diff: two images in, every engine's verdict side by side.
+// The image diff tool: two images in, every algorithm's verdict side by side.
 // Everything runs in the browser; the engines live in a Web Worker
 // (app/lib/image-diff) that is created when this component mounts, so no other
 // page pays for them.
@@ -288,8 +288,8 @@ const fetchImage = async (url: string) => {
 const basename = (url: string) =>
   decodeURIComponent(url.split(/[?#]/)[0]!.split('/').pop() || url);
 
-/** the two addresses are fetched by this browser; the address bar then carries them */
-const loadAddresses = async (from: string, to: string) => {
+/** the two addresses are fetched by this browser; the address bar then carries them, unless `share` is off */
+const loadAddresses = async (from: string, to: string, share = true) => {
   fetching.value = true;
   loadError.value = null;
   try {
@@ -301,7 +301,8 @@ const loadAddresses = async (from: string, to: string) => {
     fill(b, blobB, basename(to));
     urlA.value = from;
     urlB.value = to;
-    setAddress(`?${new URLSearchParams({ a: from, b: to }).toString()}`);
+    if (share)
+      setAddress(`?${new URLSearchParams({ a: from, b: to }).toString()}`);
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : String(error);
   } finally {
@@ -343,6 +344,12 @@ onMounted(async () => {
     // this site's own addresses (the examples) load at once; a third party only after the notice
     if (sameOrigin(from) && sameOrigin(to)) await loadAddresses(from, to);
     else waiting.value = { a: from, b: to };
+  } else {
+    // no pair in the address: the first example, so the page is never empty
+    // (the address stays clean, a preset button puts the pair in it)
+    const example = presets[0]!;
+    await loadAddresses(example.a, example.b, false);
+    preset.value = loadError.value ? null : example.id;
   }
   const { DiffWorker } = await import('~/lib/image-diff/worker-client');
   if (unmounted) return;
@@ -552,7 +559,7 @@ const presetHint = computed(
               <strong class="font-medium">Different sizes:</strong>
               baseline {{ size(a.dims) }}, actual {{ size(b.dims) }}. Both were
               padded to {{ size(padded) }}, so the padding counts as a
-              difference in most engines.
+              difference in most algorithms.
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
@@ -569,7 +576,7 @@ const presetHint = computed(
                   :class="
                     mode === view.id
                       ? 'bg-default text-highlighted shadow-sm'
-                      : 'text-muted hover:text-highlighted'
+                      : 'text-toned hover:text-highlighted'
                   "
                   :aria-pressed="mode === view.id"
                   @click="mode = view.id"
@@ -607,14 +614,17 @@ const presetHint = computed(
               Decoding the images
             </div>
           </template>
-          <p v-else class="text-xs text-muted">
-            Drop two images anywhere on this page, or paste one from the
-            clipboard.
+          <p class="text-xs text-muted">
+            <template v-if="preset && ready">
+              This is an example. To compare your own images, drop
+            </template>
+            <template v-else>Drop</template>
+            two images anywhere on this page, or paste one from the clipboard.
             <template v-if="dragging"> Release to load.</template>
           </p>
         </section>
 
-        <!-- one row per engine -->
+        <!-- one row per algorithm -->
         <section aria-label="Results" class="min-w-0 space-y-2">
           <ul
             class="divide-y divide-default overflow-hidden rounded-lg border border-default"
@@ -638,9 +648,9 @@ const presetHint = computed(
             <template v-if="ready">
               {{ finished }} of
               {{ infos.filter((i) => engines[i.id]!.enabled).length }}
-              engines finished.
+              algorithms finished.
             </template>
-            The numbers are not comparable across engines: each defines a
+            The numbers are not comparable across algorithms: each defines a
             difference in its own way.
           </p>
         </section>

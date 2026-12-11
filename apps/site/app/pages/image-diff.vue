@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// The online image diff tool. A page of its own instead of a content page:
+// The image diff tool. A page of its own instead of a content page:
 // the docs layout leaves about 700px for the content, and the tool wants
 // the width to put the images and the results side by side.
 definePageMeta({ layout: 'default' });
 
-const title = 'Online image diff';
+const title = 'Image diff';
 const description =
   'Compare two images with exact pixels, pixelmatch, Resemble.js, SSIM and a perceptual hash, side by side. Everything runs in your browser: nothing is uploaded.';
 useSeo({ title, description, type: 'website' });
@@ -17,7 +17,7 @@ defineOgImage('Docs', { headline: 'Tools', title, description });
       <h1
         class="text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl"
       >
-        Online image diff
+        Image diff
       </h1>
       <p class="max-w-3xl text-sm text-muted">
         Drop a baseline and an actual image and see what five comparison
@@ -31,7 +31,7 @@ defineOgImage('Docs', { headline: 'Tools', title, description });
           to="/diff-algorithms"
           class="underline underline-offset-2 hover:text-highlighted"
         >
-          Which diff algorithm is best for you?
+          Read the diff algorithm guide.
         </NuxtLink>
       </p>
     </header>
@@ -49,14 +49,14 @@ defineOgImage('Docs', { headline: 'Tools', title, description });
           differing pixels, a mismatch percentage, a mean structural similarity
           or a Hamming distance between two fingerprints. They are not
           comparable with each other, only with the same algorithm on another
-          pair. Open an engine's options to change what it tolerates; the row
-          runs again. Click a row to see its diff in the viewer.
+          pair. Open an algorithm's options to change what it tolerates; the row
+          runs again. Click a row to see its diff in the preview.
         </p>
         <p class="text-muted">
-          Every engine, the exact comparison included, compares the pixels your
-          browser decodes. For color-managed or semi-transparent PNGs those can
-          differ from what a Node decoder (the one in your test tool) produces,
-          so a count here can differ from your tool's.
+          Every algorithm, the exact comparison included, compares the pixels
+          your browser decodes. For color-managed or semi-transparent PNGs those
+          can differ from what a Node decoder (the one in your test tool)
+          produces, so a count here can differ from your tool's.
         </p>
         <p class="text-muted">
           The

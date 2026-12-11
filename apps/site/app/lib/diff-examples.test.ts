@@ -2,7 +2,9 @@
 // "scores it better than the 1 px shift"). Regenerating the data must not make
 // them false without a failing test.
 import { describe, expect, it } from 'vitest';
-import { examples, pairById } from './diff-examples';
+import { examples, figure, pairById } from './diff-examples';
+import { pickSituations, situations } from './diff-guide';
+import { presets } from './image-diff/presets';
 
 const r = (pair: string, config: string) => pairById(pair).results[config]!;
 const ratio = (pair: string, config: string) => r(pair, config).ratio;
@@ -95,5 +97,38 @@ describe('diff-examples.json', () => {
     for (const slow of ['resemble', 'ssim'])
       for (const fast of ['exact', 'pixelmatch', 'phash'])
         expect(ms(slow)).toBeGreaterThan(ms(fast) * 2);
+  });
+
+  it('prints a zero share one way, whatever the library returned', () => {
+    expect(r('noise', 'resemble').primary!.value).toBe('0.00%');
+    expect(figure('noise', 'resemble')).toBe('0%');
+    expect(figure('noise', 'pixelmatch')).toBe('0%');
+  });
+});
+
+describe('the examples of the image diff tool', () => {
+  it('are the eight pairs of the guide, in its order', () => {
+    expect(presets.map(({ id, a, b }) => ({ id, a, b }))).toEqual(
+      examples.pairs.map((p) => ({ id: p.id, a: p.baseline, b: p.actual })),
+    );
+  });
+});
+
+describe('the situation cards', () => {
+  it('a limit of three shows three different algorithms, without the hash', () => {
+    expect(pickSituations(3).map((s) => s.pick)).toEqual([
+      'pixelmatch',
+      'SSIM',
+      'Exact pixels',
+    ]);
+  });
+
+  it('no limit shows every situation in the guide order', () => {
+    expect(pickSituations()).toBe(situations);
+  });
+
+  it('the perceptual hash is not offered as a regression test', () => {
+    const hash = situations.find((s) => s.pick === 'Perceptual hash')!;
+    expect(hash.question).toContain('not a regression test');
   });
 });

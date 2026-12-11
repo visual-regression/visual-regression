@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Situations and the algorithm that fits each, with the measured fact that
 // backs it. `detail` adds the reasoning (the guide); without it the cards are
-// compact (the landing page).
-import { situations } from '~/lib/diff-guide';
+// compact (the landing page), and `limit` shows the featured ones first.
+import { pickSituations } from '~/lib/diff-guide';
 
 const props = defineProps<{ detail?: boolean; limit?: number | string }>();
-const shown = computed(() => (props.limit ? situations.slice(0, Number(props.limit)) : situations));
+const shown = computed(() => pickSituations(props.limit ? Number(props.limit) : undefined));
 </script>
 
 <template>

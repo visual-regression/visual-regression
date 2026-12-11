@@ -14,6 +14,16 @@ export interface Situation {
   why: string;
 }
 
+/** the cards a short list (the landing page) shows first: three situations, three algorithms */
+export const featured = ['text', 'lossy', 'strict'];
+
+export const pickSituations = (limit?: number) => {
+  if (!limit || limit >= situations.length) return situations;
+  const first = featured.map((id) => situations.find((s) => s.id === id)!);
+  const rest = situations.filter((s) => !featured.includes(s.id));
+  return [...first, ...rest].slice(0, limit);
+};
+
 export const situations: Situation[] = [
   {
     id: 'strict',
@@ -57,11 +67,11 @@ export const situations: Situation[] = [
   },
   {
     id: 'same-picture',
-    question: 'Is it still the same picture? Sizes may differ',
+    question: 'A coarse "did it change at all?" check, not a regression test',
     pick: 'Perceptual hash',
     fact: () =>
       `Noise and JPEG: ${figure('noise', 'phash')} bits differ. Added element: ${figure('added-element', 'phash')}. Different heights: ${figure('size-mismatch', 'phash')}. A typo: ${figure('typo', 'phash')}.`,
-    why: 'It keeps only the coarse structure, so it survives resizing and compression and says "different picture" for large changes. It cannot see small ones.',
+    why: 'It keeps only the coarse structure, so it survives resizing and compression, compares images of different sizes and says "different picture" for large changes. It cannot see small ones, such as a typo or a changed color, and it cannot say where a change is: use it to sort or de-duplicate screenshots or as a cheap first pass, never as the only check of a regression test.',
   },
   {
     id: 'speed',
@@ -153,7 +163,7 @@ export const algorithms: Algorithm[] = [
     strengths:
       'Tolerates compression and noise, one readable score, the map shows where.',
     weaknesses:
-      'Blind to color changes at equal brightness, a mean hides small local changes, slower, and the default downsampling blurs one-pixel details.',
+      'Blind to color changes at equal brightness, a mean hides small local changes, slower, and the default downsampling blurs one-pixel details. Scores depend on the library version (the tool runs ssim.js 3.5.0; version 5 changed the default algorithm).',
     use: 'Perceptual quality checks; jest-image-snapshot offers it as its second comparison method.',
     config: 'ssim',
   },
@@ -169,7 +179,7 @@ export const algorithms: Algorithm[] = [
       'Survives resizing, compression and small shifts, compares images of different sizes, fingerprints are tiny.',
     weaknesses:
       'Blind to small changes and to global brightness and color; it says "same picture", not "pixel-perfect". This implementation is its own variant, not bit-identical to other libraries.',
-    use: 'Near-duplicate detection and coarse "did the page change at all" checks.',
+    use: 'Near-duplicate detection and coarse "did the page change at all" checks; not a regression test on its own.',
     config: 'phash',
   },
 ];
