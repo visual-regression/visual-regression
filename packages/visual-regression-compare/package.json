@@ -46,7 +46,7 @@
     "@types/pngjs": "^6.0.5",
     "@types/tmp": "0.2.6",
     "@vitest/coverage-v8": "4.1.12",
-    "del-cli": "7.0.0",
+    "del-cli": "8.0.1",
     "esbuild": "0.28.2",
     "tmp-promise": "3.0.3",
     "typescript": "6.0.3",
