@@ -19,7 +19,7 @@
   },
   "packageManager": "pnpm@12.28.0",
   "devDependencies": {
-    "@frsource/eslint-config": "1.86.5",
+    "@frsource/eslint-config": "1.86.8",
     "@frsource/prettier-config": "^1.48.0",
     "@nuxt/eslint-config": "^1.17.0",
     "eslint": "10.16.0",
