@@ -67,8 +67,8 @@ check(
   'generated: manifest and viewer pages exist and are marked generated',
   () => {
     for (const f of [
-      '5.manifest/2.format.md',
-      '5.manifest/8.schema.md',
+      '5.manifest/11.format.md',
+      '5.manifest/22.schema.md',
       '6.viewer/2.cli.md',
     ]) {
       const text = fs.readFileSync(path.join(site, 'content', f), 'utf8');
@@ -141,7 +141,9 @@ check('git: generated files are not tracked', () => {
     { cwd: repo, encoding: 'utf8' },
   );
   assert.ok(
-    !/\/[2-9]\.[^/]+\.md$|public\/schema/.test(tracked),
+    !/5\.manifest\/[1-9][1-9]\.[^/]+\.md$|6\.viewer\/[2-9]\.[^/]+\.md$|public\/schema/m.test(
+      tracked,
+    ),
     `tracked generated files:\n${tracked}`,
   );
 });
