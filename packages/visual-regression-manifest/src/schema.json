@@ -41,27 +41,56 @@
       "type": "string",
       "minLength": 1
     },
-    "platform": { "$ref": "#/$defs/platform" },
+    "platform": {
+      "description": "The machine that ran the tests. Each entry has a `platform` of its own, which is the one that counts once manifests of several machines are merged.",
+      "$ref": "#/$defs/platform"
+    },
     "ci": {
       "description": "CI metadata detected from environment variables. `null` outside CI, `{ \"provider\": null }` when only a generic `CI` flag was set.",
-      "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/ci" }]
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/ci"
+        }
+      ]
     },
-    "tool": { "$ref": "#/$defs/tool" },
+    "tool": {
+      "description": "What wrote this file.",
+      "$ref": "#/$defs/tool"
+    },
     "options": {
       "description": "Global tool options as configured, in the writer's vocabulary (for the Cypress plugin: every `pluginVisualRegression*` option with the prefix stripped).",
       "type": "object"
     },
-    "runner": { "$ref": "#/$defs/runner" },
-    "upload": { "$ref": "#/$defs/upload" },
-    "summary": { "$ref": "#/$defs/summary" },
-    "entries": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/entry" }
+    "runner": {
+      "description": "What ran the tests.",
+      "$ref": "#/$defs/runner"
     },
-    "extra": { "$ref": "#/$defs/extra" }
+    "upload": {
+      "description": "Reserved for upload services: where the images of the run were uploaded to. The reader, the merger and the CTRF converters carry it unchanged; no writer in this repository sets it.",
+      "$ref": "#/$defs/upload"
+    },
+    "summary": {
+      "description": "Counts over `entries`.",
+      "$ref": "#/$defs/summary"
+    },
+    "entries": {
+      "description": "One entry per screenshot comparison. Writers sort them by test file, then by name.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "extra": {
+      "description": "Run-level metadata keyed by namespace.",
+      "$ref": "#/$defs/extra"
+    }
   },
   "$defs": {
     "timestamp": {
+      "description": "An ISO 8601 date and time with seconds and a time zone, e.g. `2026-09-22T10:03:12.481Z`.",
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$",
       "minLength": 1
@@ -83,9 +112,19 @@
       "type": "object",
       "required": ["name"],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "version": { "type": "string" },
-        "extra": { "$ref": "#/$defs/extra" }
+        "name": {
+          "description": "Name of the writer; for an npm package, the package name (`@pixsame/cypress-plugin-visual-regression-diff`). A manifest made by a converter or by `ManifestWriter` without a `tool` names this library, `visual-regression-manifest`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "Version of the writer.",
+          "type": "string"
+        },
+        "extra": {
+          "description": "Writer-specific metadata keyed by namespace.",
+          "$ref": "#/$defs/extra"
+        }
       }
     },
     "summary": {
@@ -102,15 +141,43 @@
         "needsHuman"
       ],
       "properties": {
-        "entries": { "type": "integer", "minimum": 0 },
-        "passed": { "type": "integer", "minimum": 0 },
-        "failed": { "type": "integer", "minimum": 0 },
-        "missingBaseline": { "type": "integer", "minimum": 0 },
-        "created": { "type": "integer", "minimum": 0 },
-        "updated": { "type": "integer", "minimum": 0 },
-        "approved": { "type": "integer", "minimum": 0 },
+        "entries": {
+          "description": "Number of entries.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "description": "Entries with the status `passed`.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "description": "Entries with the status `failed`.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "missingBaseline": {
+          "description": "Entries with the status `missing-baseline`.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "created": {
+          "description": "Entries with the status `created`.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "updated": {
+          "description": "Entries with the status `updated`.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "approved": {
+          "description": "Entries with the status `approved`.",
+          "type": "integer",
+          "minimum": 0
+        },
         "needsHuman": {
-          "description": "`failed` + `missingBaseline`.",
+          "description": "Entries a person has to look at: `failed` + `missingBaseline`.",
           "type": "integer",
           "minimum": 0
         }
@@ -121,20 +188,45 @@
       "type": "object",
       "required": ["osPlatform", "arch"],
       "properties": {
-        "osPlatform": { "type": "string" },
-        "arch": { "type": "string" },
-        "osRelease": { "type": "string" },
-        "osVersion": { "type": "string" }
+        "osPlatform": {
+          "description": "Operating system id. Node-based writers use `process.platform`: `linux`, `darwin`, `win32`.",
+          "type": "string"
+        },
+        "arch": {
+          "description": "CPU architecture. Node-based writers use `process.arch`: `x64`, `arm64`.",
+          "type": "string"
+        },
+        "osRelease": {
+          "description": "Kernel release (`os.release()` in Node), e.g. `6.8.0-1021-azure`.",
+          "type": "string"
+        },
+        "osVersion": {
+          "description": "Human-readable operating system version (`os.version()` in Node).",
+          "type": "string"
+        }
       }
     },
     "browser": {
+      "description": "A browser, described the way the runner reports it.",
       "type": "object",
       "required": ["name"],
       "properties": {
-        "name": { "type": "string" },
-        "version": { "type": "string" },
-        "family": { "type": "string" },
-        "headless": { "type": "boolean" }
+        "name": {
+          "description": "Browser name as the runner reports it: `chrome`, `chromium`, `firefox`, `webkit`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Browser version.",
+          "type": "string"
+        },
+        "family": {
+          "description": "Engine family, when the runner reports one (Cypress: `chromium`, `firefox`, `webkit`).",
+          "type": "string"
+        },
+        "headless": {
+          "description": "Whether the browser ran without a window.",
+          "type": "boolean"
+        }
       }
     },
     "target": {
@@ -145,49 +237,107 @@
           "description": "Known values: `browser`, `desktop`, `mobile`, `embedded`; free-form otherwise.",
           "type": "string"
         },
-        "os": { "type": "string" },
-        "osVersion": { "type": "string" },
-        "arch": { "type": "string" },
+        "os": {
+          "description": "Operating system of the device or application that was captured, e.g. `android`, `ios`, `windows`.",
+          "type": "string"
+        },
+        "osVersion": {
+          "description": "Version of that operating system.",
+          "type": "string"
+        },
+        "arch": {
+          "description": "CPU architecture of the device.",
+          "type": "string"
+        },
         "device": {
+          "description": "The device the capture was taken on.",
           "type": "object",
           "properties": {
-            "model": { "type": "string" },
-            "id": { "type": "string" },
-            "formFactor": { "type": "string" }
+            "model": {
+              "description": "Device model, e.g. `iPhone 16`. The CTRF export writes it as the test's `device`.",
+              "type": "string"
+            },
+            "id": {
+              "description": "An id that tells this device from others of the same model, e.g. a serial number or a device farm id.",
+              "type": "string"
+            },
+            "formFactor": {
+              "description": "The kind of device, e.g. `phone`, `tablet`, `desktop`; free-form.",
+              "type": "string"
+            }
           }
         },
         "display": {
+          "description": "The screen the capture was taken from.",
           "type": "object",
           "properties": {
-            "width": { "type": "number" },
-            "height": { "type": "number" },
+            "width": {
+              "description": "Width of the display. The unit is the producer's; `density` relates logical to device pixels.",
+              "type": "number"
+            },
+            "height": {
+              "description": "Height of the display, in the same unit as `width`.",
+              "type": "number"
+            },
             "density": {
               "description": "Device pixels per logical pixel (scale factor / dpr).",
               "type": "number"
             },
-            "orientation": { "type": "string" }
+            "orientation": {
+              "description": "For example `portrait` or `landscape`; free-form.",
+              "type": "string"
+            }
           }
         },
-        "locale": { "type": "string" },
-        "theme": { "type": "string" },
+        "locale": {
+          "description": "Locale the capture was taken in, e.g. `en-US`.",
+          "type": "string"
+        },
+        "theme": {
+          "description": "Color theme the capture was taken in, e.g. `light` or `dark`.",
+          "type": "string"
+        },
         "app": {
+          "description": "The application under test.",
           "type": "object",
           "properties": {
-            "id": { "type": "string" },
-            "version": { "type": "string" },
-            "build": { "type": "string" }
+            "id": {
+              "description": "Application id, e.g. a bundle id or a package name.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Application version.",
+              "type": "string"
+            },
+            "build": {
+              "description": "Build number of the application.",
+              "type": "string"
+            }
           }
         },
-        "driver": { "type": "string" },
-        "emulated": { "type": "boolean" }
+        "driver": {
+          "description": "Automation driver that took the capture, e.g. `appium`, `xcuitest`, `espresso`, `maestro`.",
+          "type": "string"
+        },
+        "emulated": {
+          "description": "`true` when the capture came from an emulator or a simulator and not from hardware. The Roborazzi converter sets it, as Roborazzi renders with Robolectric on the JVM.",
+          "type": "boolean"
+        }
       }
     },
     "viewport": {
+      "description": "Size of the viewport a screenshot was taken at, as the runner reports it.",
       "type": "object",
       "required": ["width", "height"],
       "properties": {
-        "width": { "type": "number" },
-        "height": { "type": "number" }
+        "width": {
+          "description": "Viewport width, in CSS pixels for a browser.",
+          "type": "number"
+        },
+        "height": {
+          "description": "Viewport height, in CSS pixels for a browser.",
+          "type": "number"
+        }
       }
     },
     "ci": {
@@ -203,29 +353,57 @@
           "description": "`owner/repo` (GitHub) or `group/project` (GitLab).",
           "type": "string"
         },
-        "repositoryUrl": { "type": "string" },
-        "commit": {
-          "description": "On GitHub `pull_request` events this is the synthetic merge commit; tools that write to the PR branch must use `pullRequest.headSha`.",
+        "repositoryUrl": {
+          "description": "Web address of the repository, e.g. `https://github.com/acme/app`.",
           "type": "string"
         },
-        "ref": { "type": "string" },
-        "branchName": { "type": "string" },
+        "commit": {
+          "description": "The commit the run checked out (GitHub `GITHUB_SHA`, GitLab `CI_COMMIT_SHA`). On GitHub `pull_request` events this is the synthetic merge commit; tools that write to the PR branch must use `pullRequest.headSha`.",
+          "type": "string"
+        },
+        "ref": {
+          "description": "The ref the run was started for (GitHub `GITHUB_REF`, e.g. `refs/pull/42/merge`; GitLab `CI_COMMIT_REF_NAME`).",
+          "type": "string"
+        },
+        "branchName": {
+          "description": "Source branch, when known (GitHub `GITHUB_HEAD_REF`, else `GITHUB_REF_NAME`; GitLab `CI_COMMIT_BRANCH`, else the merge request's source branch).",
+          "type": "string"
+        },
         "pullRequest": {
+          "description": "The pull request (GitLab: merge request) the run belongs to; `null` when there is none.",
           "anyOf": [
-            { "type": "null" },
+            {
+              "type": "null"
+            },
             {
               "type": "object",
               "required": ["number"],
               "properties": {
-                "number": { "type": "integer", "minimum": 1 },
-                "headSha": { "type": "string" },
-                "headRef": { "type": "string" },
-                "baseRef": { "type": "string" }
+                "number": {
+                  "description": "Pull request number (GitLab: the merge request IID).",
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "headSha": {
+                  "description": "Head commit of the pull request branch: the commit an approval tool builds on, as `commit` may be a merge commit. `mergeManifests` warns when it is not the commit the merged run is for.",
+                  "type": "string"
+                },
+                "headRef": {
+                  "description": "Source branch of the pull request, the branch approved baselines are pushed to.",
+                  "type": "string"
+                },
+                "baseRef": {
+                  "description": "Target branch of the pull request.",
+                  "type": "string"
+                }
               }
             }
           ]
         },
-        "event": { "type": "string" },
+        "event": {
+          "description": "What started the run (GitHub `GITHUB_EVENT_NAME`: `push`, `pull_request`, ...; GitLab `CI_PIPELINE_SOURCE`).",
+          "type": "string"
+        },
         "buildId": {
           "description": "The run or pipeline id (GitHub `GITHUB_RUN_ID`, GitLab `CI_PIPELINE_ID`); locates the artifacts together with `runAttempt`.",
           "type": "string"
@@ -234,15 +412,30 @@
           "description": "The workflow or pipeline name.",
           "type": "string"
         },
-        "buildNumber": { "type": "string" },
+        "buildNumber": {
+          "description": "Sequence number of the run (GitHub `GITHUB_RUN_NUMBER`, GitLab `CI_PIPELINE_IID`). A string here; the CTRF export writes it as an integer.",
+          "type": "string"
+        },
         "buildUrl": {
           "description": "Link to the run or job page.",
           "type": "string"
         },
-        "runAttempt": { "type": "string" },
-        "job": { "type": "string" },
-        "jobId": { "type": "string" },
-        "serverUrl": { "type": "string" },
+        "runAttempt": {
+          "description": "Which attempt of the run this is, counted from `1` (GitHub `GITHUB_RUN_ATTEMPT`). When the manifests of a run are merged, an entry of a later attempt replaces the same entry of an earlier one; a manifest without it counts as attempt 1.",
+          "type": "string"
+        },
+        "job": {
+          "description": "Name of the job (GitHub `GITHUB_JOB`, GitLab `CI_JOB_NAME`).",
+          "type": "string"
+        },
+        "jobId": {
+          "description": "Id of the job (GitLab `CI_JOB_ID`).",
+          "type": "string"
+        },
+        "serverUrl": {
+          "description": "Base address of the CI server (GitHub `GITHUB_SERVER_URL`, GitLab `CI_SERVER_URL`); differs from the public one on self-hosted instances.",
+          "type": "string"
+        },
         "workspace": {
           "description": "Absolute path of the checked-out repository on the CI machine.",
           "type": "string"
@@ -254,36 +447,80 @@
       "type": "object",
       "required": ["name"],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "version": { "type": "string" },
-        "testingType": { "type": "string" },
-        "mode": { "enum": ["run", "open"] },
+        "name": {
+          "description": "Name of the test runner, e.g. `cypress`, `playwright`, `vitest`. A converter puts the tool it converted from here.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "Version of the test runner.",
+          "type": "string"
+        },
+        "testingType": {
+          "description": "The kind of test run, in the runner's words (Cypress: `e2e` or `component`).",
+          "type": "string"
+        },
+        "mode": {
+          "description": "`run` for a headless command-line run, `open` for an interactive session.",
+          "enum": ["run", "open"]
+        },
         "configFile": {
           "description": "Relative to `projectRoot`, `/` separators.",
           "type": "string"
         },
-        "browser": { "$ref": "#/$defs/browser" },
+        "browser": {
+          "description": "The browser the run was started with, when one browser serves the whole run. The browser of a single screenshot is the entry's `platform.browser`.",
+          "$ref": "#/$defs/browser"
+        },
         "specs": {
           "description": "Test files of the run relative to `projectRoot`, when known up front.",
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         "specPattern": {
+          "description": "The glob or globs the runner selected its test files with (Cypress `specPattern`).",
           "anyOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "type": "string" } }
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           ]
         },
-        "baseUrl": { "type": ["string", "null"] },
-        "viewport": { "$ref": "#/$defs/viewport" },
+        "baseUrl": {
+          "description": "Base URL the tests ran against; `null` when none is configured.",
+          "type": ["string", "null"]
+        },
+        "viewport": {
+          "description": "Default viewport of the run. The viewport of a single screenshot is the entry's `viewport`.",
+          "$ref": "#/$defs/viewport"
+        },
         "cloud": {
           "description": "Hosted runner dashboard details, when recording.",
           "type": "object",
           "properties": {
-            "runUrl": { "type": "string" },
-            "group": { "type": "string" },
-            "tag": { "type": "string" },
-            "parallel": { "type": "boolean" }
+            "runUrl": {
+              "description": "Link to the run in the dashboard.",
+              "type": "string"
+            },
+            "group": {
+              "description": "Name of the group the run was recorded under.",
+              "type": "string"
+            },
+            "tag": {
+              "description": "Tag given to the recorded run.",
+              "type": "string"
+            },
+            "parallel": {
+              "description": "Whether the run was recorded as one machine of a parallel run.",
+              "type": "boolean"
+            }
           }
         }
       }
@@ -293,12 +530,22 @@
       "type": "object",
       "required": ["buildId", "url", "level"],
       "properties": {
-        "buildId": { "type": "string" },
-        "url": { "type": "string" },
-        "level": { "enum": ["images", "images+snapshot"] }
+        "buildId": {
+          "description": "The upload service's id for this run.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Address of the uploaded run at the service.",
+          "type": "string"
+        },
+        "level": {
+          "description": "What was uploaded: `images` for the image files alone, `images+snapshot` for the images together with the snapshots.",
+          "enum": ["images", "images+snapshot"]
+        }
       }
     },
     "image": {
+      "description": "One image file of an entry.",
       "type": "object",
       "required": ["path"],
       "properties": {
@@ -306,9 +553,20 @@
           "description": "Relative to `projectRoot`, `/` separators; `null` when the file does not exist. Baseline, actual and diff of an entry share one extension (PNG for all current writers); `.actual` and `.diff` go before it.",
           "type": ["string", "null"]
         },
-        "width": { "type": "integer", "minimum": 0 },
-        "height": { "type": "integer", "minimum": 0 },
-        "extra": { "$ref": "#/$defs/extra" }
+        "width": {
+          "description": "Width of the image in pixels. The converters in this package read it from the PNG header; the writers record it only when the runner passes it.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "height": {
+          "description": "Height of the image in pixels.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "extra": {
+          "description": "Provenance of this image, e.g. a `design` namespace for a baseline exported from a design file.",
+          "$ref": "#/$defs/extra"
+        }
       }
     },
     "attachment": {
@@ -316,11 +574,30 @@
       "type": "object",
       "required": ["name", "contentType", "path"],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "contentType": { "type": "string", "minLength": 1 },
-        "path": { "type": "string", "minLength": 1 },
-        "attachmentId": { "type": "string", "minLength": 1 },
-        "extra": { "$ref": "#/$defs/extra" }
+        "name": {
+          "description": "Label of the attachment, e.g. `trace` or `video`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentType": {
+          "description": "MIME type of the file, e.g. `application/zip`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "description": "Relative to `projectRoot`, `/` separators.",
+          "type": "string",
+          "minLength": 1
+        },
+        "attachmentId": {
+          "description": "Optional id of the attachment. Carried to and from CTRF's `attachmentId` unchanged.",
+          "type": "string",
+          "minLength": 1
+        },
+        "extra": {
+          "description": "Metadata of the attachment keyed by namespace.",
+          "$ref": "#/$defs/extra"
+        }
       }
     },
     "subject": {
@@ -328,7 +605,11 @@
       "type": "object",
       "required": ["id"],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
+        "id": {
+          "description": "The producer's name for the thing shown, e.g. a Storybook story id.",
+          "type": "string",
+          "minLength": 1
+        },
         "kind": {
           "description": "Known values: `story`, `page`, `component`, `screen`; free-form otherwise.",
           "type": "string"
@@ -353,12 +634,18 @@
           "description": "What rendered the pixels: a browser, an app or a device. Absent when `backend` says enough.",
           "type": "string"
         },
-        "version": { "type": "string" },
+        "version": {
+          "description": "Version of what `name` names.",
+          "type": "string"
+        },
         "browser": {
           "description": "Browser name; kept for browser renderers, same as `name`.",
           "type": "string"
         },
-        "browserVersion": { "type": "string" },
+        "browserVersion": {
+          "description": "Version of `browser`. Under `native` it repeats the entry's `platform.browser.version`.",
+          "type": "string"
+        },
         "rendererVersion": {
           "description": "Version of the renderer image; absent under `native`.",
           "type": "string"
@@ -373,7 +660,11 @@
         }
       }
     },
-    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "sha256": {
+      "description": "A SHA-256 digest of a file's bytes, as 64 lowercase hexadecimal characters.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "entryOptions": {
       "description": "The comparison options the entry was made with, exactly as configured (`imagesPath` keeps its tokens unexpanded).",
       "type": "object",
@@ -385,19 +676,47 @@
         "updateImages"
       ],
       "properties": {
-        "imagesPath": { "type": "string" },
-        "title": { "type": "string" },
-        "maxDiffRatio": { "type": "number", "minimum": 0, "maximum": 1 },
-        "diffConfig": { "type": "object" },
-        "createMissingImages": { "type": "boolean" },
+        "imagesPath": {
+          "description": "Where the baseline is kept, as configured and with its tokens unexpanded (for example `{spec_path}/__image_snapshots__`, or `<dir>/{name}.png` from `visual-regression-compare`).",
+          "type": "string"
+        },
+        "title": {
+          "description": "The screenshot name given in the test, when it overrides the default one.",
+          "type": "string"
+        },
+        "maxDiffRatio": {
+          "description": "The image-level limit as configured, 0..1. The limit the comparison was checked against is `comparison.maxDiffRatio`.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "diffConfig": {
+          "description": "Options handed to the diff engine, verbatim: pixelmatch options from the pixsame plugin, the engine's name and options from `visual-regression-compare`.",
+          "type": "object"
+        },
+        "createMissingImages": {
+          "description": "Whether a missing baseline is created from the actual image (status `created`) or reported (status `missing-baseline`).",
+          "type": "boolean"
+        },
         "updateImages": {
-          "anyOf": [{ "type": "boolean" }, { "const": "failures-only" }]
+          "description": "Whether existing baselines are overwritten: `true` for every comparison, `\"failures-only\"` for the failing ones, `false` for none.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "failures-only"
+            }
+          ]
         },
         "forceDeviceScaleFactor": {
           "description": "Browser runners only.",
           "type": "boolean"
         },
-        "matchAgainstPath": { "type": "string" },
+        "matchAgainstPath": {
+          "description": "Path of an image to compare against in place of the baseline at `imagesPath`.",
+          "type": "string"
+        },
         "screenshotConfig": {
           "description": "Capture options in the runner's vocabulary (Cypress `screenshot` config); JSON-serializable keys only.",
           "type": "object"
@@ -424,6 +743,7 @@
           "minLength": 1
         },
         "test": {
+          "description": "The test the comparison was made in.",
           "type": "object",
           "required": ["filePath", "titlePath", "retry"],
           "properties": {
@@ -434,7 +754,9 @@
             "titlePath": {
               "description": "Describe blocks and test title, outermost first.",
               "type": "array",
-              "items": { "type": "string" }
+              "items": {
+                "type": "string"
+              }
             },
             "retry": {
               "description": "Attempt index of the test this comparison belongs to: `0` for the first attempt (CTRF's `retries` is a count, not an index).",
@@ -443,11 +765,17 @@
             }
           }
         },
-        "status": { "$ref": "#/$defs/status" },
+        "status": {
+          "description": "The outcome of the comparison; the field to trust over any ratio.",
+          "$ref": "#/$defs/status"
+        },
         "comparison": {
+          "description": "The measured difference and the limits it was checked against.",
           "type": "object",
           "required": ["diffRatio"],
-          "dependentRequired": { "colorThreshold": ["colorMetric"] },
+          "dependentRequired": {
+            "colorThreshold": ["colorMetric"]
+          },
           "properties": {
             "diffRatio": {
               "description": "Share of differing pixels, 0..1. `0` when no comparison ran.",
@@ -474,33 +802,57 @@
           }
         },
         "images": {
+          "description": "The three image files of the comparison. All three keys are always present; a `path` is `null` when the file does not exist.",
           "type": "object",
           "required": ["baseline", "actual", "diff"],
           "properties": {
             "baseline": {
               "description": "The baseline path is always known, even when the file does not exist yet (`missing-baseline`).",
               "allOf": [
-                { "$ref": "#/$defs/image" },
-                { "properties": { "path": { "type": "string" } } }
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    }
+                  }
+                }
               ]
             },
-            "actual": { "$ref": "#/$defs/image" },
+            "actual": {
+              "description": "The image this run captured. Its `path` is `null` once it is no longer on disk as a separate file: a `passed` comparison keeps none, and after `created`, `updated` or `approved` it is the baseline.",
+              "$ref": "#/$defs/image"
+            },
             "diff": {
+              "description": "The diff image. Its `path` is `null` when the tool wrote none or the comparison passed.",
               "type": "object",
               "required": ["path"],
-              "properties": { "path": { "type": ["string", "null"] } }
+              "properties": {
+                "path": {
+                  "description": "Relative to `projectRoot`, `/` separators; `null` when the file does not exist.",
+                  "type": ["string", "null"]
+                }
+              }
             }
           }
         },
         "attachments": {
+          "description": "Other files of the entry: a trace, a video, a DOM snapshot.",
           "type": "array",
-          "items": { "$ref": "#/$defs/attachment" }
+          "items": {
+            "$ref": "#/$defs/attachment"
+          }
         },
         "baselineWritten": {
           "description": "`true` whenever the baseline file was (re)written during the run, whatever the status.",
           "type": "boolean"
         },
-        "recordedAt": { "$ref": "#/$defs/timestamp" },
+        "recordedAt": {
+          "description": "When the entry was last written (ISO 8601).",
+          "$ref": "#/$defs/timestamp"
+        },
         "duration": {
           "description": "How long the capture and comparison took, in milliseconds, when the writer measured it.",
           "type": "integer",
@@ -511,33 +863,72 @@
           "type": "object",
           "required": ["osPlatform"],
           "properties": {
-            "osPlatform": { "type": "string" },
-            "osRelease": { "type": "string" },
-            "osVersion": { "type": "string" },
-            "arch": { "type": "string" },
+            "osPlatform": {
+              "description": "Operating system id, as in the run-level `platform`. Part of the entry's identity when manifests are merged.",
+              "type": "string"
+            },
+            "osRelease": {
+              "description": "Kernel release.",
+              "type": "string"
+            },
+            "osVersion": {
+              "description": "Human-readable operating system version.",
+              "type": "string"
+            },
+            "arch": {
+              "description": "CPU architecture.",
+              "type": "string"
+            },
             "browser": {
-              "description": "Absent for non-browser targets (desktop and mobile apps).",
+              "description": "The browser that took the screenshot; its `name` is part of the entry's identity when manifests are merged. Absent for non-browser targets (desktop and mobile apps).",
               "$ref": "#/$defs/browser"
             }
           }
         },
-        "target": { "$ref": "#/$defs/target" },
-        "subject": { "$ref": "#/$defs/subject" },
-        "extra": { "$ref": "#/$defs/extra" },
+        "target": {
+          "description": "What was captured, for tools that do not screenshot a browser.",
+          "$ref": "#/$defs/target"
+        },
+        "subject": {
+          "description": "What the screenshot is a picture of.",
+          "$ref": "#/$defs/subject"
+        },
+        "extra": {
+          "description": "Entry-level metadata keyed by namespace.",
+          "$ref": "#/$defs/extra"
+        },
         "variant": {
           "description": "Producer-chosen id that tells entries of the same screenshot name apart (device, OS version, density, locale, theme, project, ...). Part of the baseline identity when merging manifests; absent, identity falls back to `platform.osPlatform` + `platform.browser.name` + renderer.",
           "type": "string"
         },
-        "viewport": { "$ref": "#/$defs/viewport" },
-        "options": { "$ref": "#/$defs/entryOptions" },
-        "renderer": { "$ref": "#/$defs/renderer" },
+        "viewport": {
+          "description": "Viewport the screenshot was taken at.",
+          "$ref": "#/$defs/viewport"
+        },
+        "options": {
+          "description": "The comparison options this entry was made with. Absent on entries created without a preceding comparison, e.g. by a review UI.",
+          "$ref": "#/$defs/entryOptions"
+        },
+        "renderer": {
+          "description": "Where the pixels came from. The writers in this package derive a `native` renderer from `platform.browser` when none is given.",
+          "$ref": "#/$defs/renderer"
+        },
         "hashes": {
           "description": "sha256 of the files listed in `images`; a key is present only when the file exists.",
           "type": "object",
           "properties": {
-            "baseline": { "$ref": "#/$defs/sha256" },
-            "actual": { "$ref": "#/$defs/sha256" },
-            "diff": { "$ref": "#/$defs/sha256" }
+            "baseline": {
+              "description": "sha256 of the baseline file.",
+              "$ref": "#/$defs/sha256"
+            },
+            "actual": {
+              "description": "sha256 of the actual image.",
+              "$ref": "#/$defs/sha256"
+            },
+            "diff": {
+              "description": "sha256 of the diff image.",
+              "$ref": "#/$defs/sha256"
+            }
           }
         },
         "message": {
