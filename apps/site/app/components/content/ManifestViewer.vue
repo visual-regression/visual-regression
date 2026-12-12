@@ -56,6 +56,8 @@ type Shown = Entry & {
 };
 
 const NEEDS_HUMAN: Status[] = ['failed', 'missing-baseline'];
+const chooseClass =
+  'inline-block cursor-pointer rounded-md bg-elevated px-3 py-1.5 text-sm font-medium hover:bg-accented peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary';
 const MANIFEST_NAME = /^visual-regression-manifest(\..+)?\.json$/;
 
 const files = ref<RunFile[]>([]);
@@ -342,14 +344,30 @@ const onDrop = async (event: DragEvent) => {
   void load(dropped);
 };
 
-// the run behind chapter 5's artifact demo, regenerated from `?demo=ci`
+// the run behind chapter 5's artifact demo: regenerated from `?demo=ci` when
+// the visitor comes from the guide, or opened here as a sample
 const route = useRoute();
 const fromDemo = ref(false);
+const fromSample = ref(false);
+const loadDemoRun = async (options: DemoOptions) => {
+  busy.value = 'Rendering the sample run…';
+  try {
+    const { produced } = await generateDemoRun();
+    await load(toDemoFiles(produced, options));
+  } catch (error) {
+    errors.value = [`The sample run could not be rendered: ${(error as Error).message}`];
+  } finally {
+    busy.value = '';
+  }
+};
+const openSample = async () => {
+  await loadDemoRun(DEFAULT_DEMO_OPTIONS);
+  fromSample.value = manifests.value.length > 0;
+};
 onMounted(async () => {
   if (route.query.demo === DEMO_RUN_ID) {
-    const { produced } = await generateDemoRun();
     fromDemo.value = true;
-    await load(toDemoFiles(produced, demoOptionsFromQuery(route.query)));
+    await loadDemoRun(demoOptionsFromQuery(route.query));
     return;
   }
   // `?zip=<url>`, or `#zip=<url>` for an address that must not reach the server
@@ -362,6 +380,7 @@ const reset = () => {
     void navigateTo({ query: {}, hash: '' }, { replace: true });
   }
   fromDemo.value = false;
+  fromSample.value = false;
   fromZip.value = false;
   zipUrl.value = '';
   files.value = [];
@@ -385,35 +404,39 @@ const reset = () => {
         <UIcon name="i-lucide-folder-input" class="mx-auto mb-3 size-8 text-muted" />
         <p class="font-medium">Drop the run folder (or a zip of it) here</p>
         <p class="mt-1 text-sm text-muted">
-          The folder (or the artifact zip) that holds
-          <code class="break-all">visual-regression-manifest.json</code> and the screenshots. Nothing is uploaded to the server.
+          The folder that holds
+          <code class="break-all">visual-regression-manifest.json</code> and the screenshots, or the artifact zip.
+          The files are read in your browser and are not uploaded to visual-regression.dev or anywhere else.
         </p>
         <p class="mt-4 flex flex-wrap items-center justify-center gap-2">
           <label>
-            <span class="cursor-pointer rounded-md bg-elevated px-3 py-1.5 text-sm font-medium hover:bg-accented">
-              choose a folder
-            </span>
             <input
               type="file"
               multiple
               webkitdirectory
-              class="sr-only"
+              aria-label="Choose a run folder"
+              class="peer sr-only"
               @change="onInput"
             />
+            <span :class="chooseClass">Choose a run folder</span>
           </label>
-          <span class="text-sm text-muted">or</span>
           <label>
-            <span class="cursor-pointer rounded-md bg-elevated px-3 py-1.5 text-sm font-medium hover:bg-accented">
-              choose a zip
-            </span>
             <input
               type="file"
               multiple
               accept=".zip,application/zip"
-              class="sr-only"
+              aria-label="Choose a zip"
+              class="peer sr-only"
               @change="onInput"
             />
+            <span :class="chooseClass">Choose a zip</span>
           </label>
+        </p>
+        <p class="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-muted">
+          <span>No run at hand?</span>
+          <UButton size="sm" color="primary" variant="subtle" icon="i-lucide-images" :disabled="!!busy" @click="openSample">
+            Open a sample run
+          </UButton>
         </p>
 
         <p class="mt-8 text-sm text-muted">You can also paste the URL of a zip file</p>
@@ -430,7 +453,7 @@ const reset = () => {
             Load a zip from a URL
           </UButton>
         </form>
-        <p class="mt-1 text-xs text-muted">Your browser will fetch the zip, so the server has to allow cross-origin requests (CORS).</p>
+        <p class="mt-1 text-xs text-muted">Your browser fetches the zip directly from that address, so the host that serves the zip has to allow cross-origin requests (CORS).</p>
         <p v-if="busy" class="mt-3 text-sm text-muted" role="status">{{ busy }}</p>
         <ul v-if="errors.length" class="mt-4 space-y-1 text-left text-sm text-error">
           <li v-for="error in errors" :key="error">{{ error }}</li>
@@ -448,6 +471,17 @@ const reset = () => {
           close
           :actions="[{ label: 'Back to Running in CI', to: '/learn/running-in-ci#keep-the-images', color: 'neutral', variant: 'outline', size: 'xs' }]"
           @update:open="fromDemo = false"
+        />
+        <UAlert
+          v-if="fromSample"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-info"
+          title="Sample run loaded"
+          description="Five screenshots of a mock checkout, rendered and compared in your browser. Two of them failed. To review your own run, click &quot;Load another run&quot;."
+          close
+          :actions="[{ label: 'How this run is made', to: '/learn/running-in-ci#keep-the-images', color: 'neutral', variant: 'outline', size: 'xs' }]"
+          @update:open="fromSample = false"
         />
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <UBadge color="error" variant="subtle">{{ counts.failed }} failed</UBadge>
@@ -474,7 +508,7 @@ const reset = () => {
         </ul>
 
         <div class="grid gap-4 lg:grid-cols-[280px_1fr]">
-          <nav class="max-h-[70vh] overflow-y-auto rounded-lg border border-default text-sm">
+          <nav aria-label="Screenshots of the run" class="max-h-[70vh] overflow-y-auto rounded-lg border border-default text-sm">
             <template v-for="group in [{ title: 'Needs a human', items: needsHuman }, { title: 'Everything else', items: rest }]" :key="group.title">
               <div v-if="group.items.length" class="sticky top-0 bg-elevated px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-muted">
                 {{ group.title }} · {{ group.items.length }}

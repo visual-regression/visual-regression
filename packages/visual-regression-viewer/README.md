@@ -33,7 +33,7 @@ The command makes no network requests and sends no telemetry. A browser-only ver
 npx visual-regression-viewer path/to/run
 ```
 
-It needs Node 22.12 or newer (Node 20 is past its end of life). `path/to/run` is the folder that holds the manifests and the screenshots (the project root after a local run, an unpacked CI artifact), and defaults to the current directory. It can also be one manifest file, or a zip of the folder: a CI artifact as downloaded needs no unpacking. Every `visual-regression-manifest.json` and `visual-regression-manifest.<label>.json` below the folder is read, except inside `node_modules` and `.git`.
+It needs Node 22.12 or newer. `path/to/run` is the folder that holds the manifests and the screenshots (the project root after a local run, an unpacked CI artifact), and defaults to the current directory. It can also be one manifest file, or a zip of the folder: a CI artifact as downloaded needs no unpacking. Every `visual-regression-manifest.json` and `visual-regression-manifest.<label>.json` below the folder is read, except inside `node_modules` and `.git`.
 
 By default the page is built in memory and served at `http://127.0.0.1:4173` (the next free port when that one is taken). Nothing is written to disk. The server hands out the page and the image files the manifests name. Other files in the folder are not reachable.
 
@@ -47,7 +47,7 @@ An image path in a manifest is resolved against the folder of the manifest. When
 
 ## Options
 
-| Option                        |                                                                                                                                                         |
+| Option                        | What it does                                                                                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-o, --out <dir>`             | Write the page (`index.html`) and the images it links to into `<dir>`. See [Writing a report](#writing-a-report).                                       |
 | `--no-serve`                  | Do not start the web server. Requires `-o`, because without a server or an output there is nothing to do.                                               |
@@ -64,13 +64,15 @@ An image path in a manifest is resolved against the folder of the manifest. When
 
 ## Writing a report
 
-Sometimes you might need to simply build the report webpage. To do that just use `-o` flag:
+`-o <dir>` writes the review page and its images into a folder that you can publish or keep as a CI artifact. The command then serves that folder and reloads the page when it changes:
 
 ```bash
-# builds the page and its images into path "./report", serve it and reload it on changes
 npx visual-regression-viewer path/to/run -o report
+```
 
-# only writes viewer page. Useful for publishing or for an artifact
+Add `--no-serve` to write the folder and exit without starting a server:
+
+```bash
 npx visual-regression-viewer path/to/run -o report --no-serve
 ```
 
@@ -78,7 +80,7 @@ With `-o` the page is written to `<dir>/index.html` and the images are copied ne
 
 When the server runs, it serves `<dir>` from the disk and watches it: whenever a file in it is added, changed or removed, the open pages reload. Running the command again into the same folder from another terminal, or editing `index.html` by hand, shows up in the browser without a refresh.
 
-The files given with `--template` and `--css` are watched too: saving one rebuilds the page into `<dir>` (reading the manifests again), which reloads the open pages. A rebuild that fails, say because the template lost its data marker, is reported and the previous page stays. `--no-watch` turns all of this off, `--no-serve` has no server to reload.
+The files given with `--template` and `--css` are watched too: saving one rebuilds the page into `<dir>` (reading the manifests again), which reloads the open pages. A rebuild that fails, say because the template lost its data marker, is reported and the previous page stays. `--no-watch` turns all of this off. With `--no-serve` there is no server, so nothing is watched.
 
 ## Using it in CI
 
@@ -107,7 +109,7 @@ The report and the summary are written before `--fail-on-diff` sets the exit cod
 
 ## Theming
 
-The default HTML template page is styled only through CSS variables on `:root`. Override them in a stylesheet and pass it with `--css`. The stylesheet is added **after** the default one.
+The built-in page is styled only through CSS variables on `:root`. Override them in a stylesheet and pass it with `--css`. The stylesheet is added **after** the default one.
 
 ```css
 :root {
@@ -129,7 +131,7 @@ The default HTML template page is styled only through CSS variables on `:root`. 
 | `--vrv-radius`                                                | `0.5rem`                | Corner radius        |
 | `--vrv-font`, `--vrv-mono`                                    | system fonts            | Text and code fonts  |
 
-The dark palette follows `prefers-color-scheme` configuration. Override the variables inside a `@media (prefers-color-scheme: dark)` block to change it or set them once to pin a theme.
+The dark palette follows `prefers-color-scheme`. Override the variables inside a `@media (prefers-color-scheme: dark)` block to change it, or set them once outside of it to pin one theme.
 
 ## Replacing the page
 
@@ -195,7 +197,7 @@ The data has this shape (every image URL is relative to the page and `null` when
 <details>
 <summary>Example HTML template</summary>
 
-This is and default HTML template. You can use it as a starting point for developing your own.
+This is the built-in template. Use it as a starting point for your own.
 
 ```html
 <!doctype html>
