@@ -491,6 +491,39 @@ describe('fromCtrf', () => {
     expect(warnings.join('\n')).toMatch(/baseline is not in the project/);
   });
 
+  it('leaves `host` out when neither side knows the machine', () => {
+    const source = manifest([], { host: undefined });
+    const report = toCtrf(source);
+    expectValidCtrf(report);
+    expect(report.results.environment ?? {}).not.toHaveProperty('osPlatform');
+    expect(fromCtrf(report)).not.toHaveProperty('host');
+
+    const foreign = fromCtrf(
+      {
+        reportFormat: 'CTRF',
+        specVersion: '0.0.0',
+        results: {
+          tool: { name: 'some-reporter' },
+          summary: {
+            tests: 0,
+            passed: 0,
+            failed: 0,
+            pending: 0,
+            skipped: 0,
+            other: 0,
+            start: 0,
+            stop: 0,
+          },
+          tests: [],
+          environment: { osVersion: '24.04' },
+        },
+      },
+      { lenient: true },
+    );
+    expect(validateManifest(foreign)).toEqual([]);
+    expect(foreign).not.toHaveProperty('host');
+  });
+
   it('skips tests without visual data unless lenient, then reads them from their attachments', () => {
     const report: CtrfReport = {
       reportFormat: 'CTRF',

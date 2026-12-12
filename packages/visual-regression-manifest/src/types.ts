@@ -344,9 +344,9 @@ export type Manifest = {
    */
   projectDir?: string;
   /**
-   * The machine that ran the tests.
+   * The machine that ran the tests. Absent when the writer does not know it.
    */
-  host: ManifestHost;
+  host?: ManifestHost;
   ci: ManifestCi | null;
   /** What wrote the manifest. */
   tool: ManifestTool;

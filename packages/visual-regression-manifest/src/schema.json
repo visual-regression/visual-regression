@@ -9,7 +9,6 @@
     "specVersion",
     "createdAt",
     "updatedAt",
-    "host",
     "ci",
     "tool",
     "summary",
@@ -39,7 +38,7 @@
       "pattern": "^(?![A-Za-z]:)[^/\\\\][^\\\\]*$|^$"
     },
     "host": {
-      "description": "The machine that ran the tests. What was captured, which can be something else (a phone, a remote browser), is `target`.",
+      "description": "The machine that ran the tests. What was captured, which can be something else (a phone, a remote browser), is `target`. Left out when the writer does not know it, as when a report of another tool is converted.",
       "$ref": "#/$defs/host"
     },
     "ci": {

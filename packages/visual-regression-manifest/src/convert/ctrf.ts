@@ -258,7 +258,7 @@ const toCtrfEnvironment = (manifest: Manifest): CtrfEnvironment => {
     buildUrl,
     ...rest
   } = ci ?? {};
-  const { os, ...hostRest } = host;
+  const { os, ...hostRest } = host ?? {};
   return compact({
     repositoryName,
     repositoryUrl,
@@ -268,14 +268,14 @@ const toCtrfEnvironment = (manifest: Manifest): CtrfEnvironment => {
     buildName,
     buildNumber: integer(buildNumber),
     buildUrl,
-    osPlatform: os.name,
-    osRelease: os.release,
-    osVersion: os.version,
+    osPlatform: os?.name,
+    osRelease: os?.release,
+    osVersion: os?.version,
     extra: namespaced(
       compact({
         // `ci` is present exactly when the manifest was written on CI
         ci: ci ? compact({ ...rest, buildNumber }) : undefined,
-        host: hostRest,
+        host: host ? hostRest : undefined,
       }),
       undefined,
     ),
@@ -547,15 +547,18 @@ const fromCtrfCi = (
 
 const fromCtrfHost = (
   environment: CtrfEnvironment | undefined,
-): ManifestHost => ({
-  ...record(visualOf(environment?.extra)?.host),
-  os: compact({
-    // a report of another reporter may not say; the manifest needs the key
-    name: environment?.osPlatform ?? '',
-    version: environment?.osVersion,
-    release: environment?.osRelease,
-  }),
-});
+): ManifestHost | undefined => {
+  // a report of another reporter may not say which machine ran the tests
+  if (environment?.osPlatform === undefined) return undefined;
+  return {
+    ...record(visualOf(environment.extra)?.host),
+    os: compact({
+      name: environment.osPlatform,
+      version: environment.osVersion,
+      release: environment.osRelease,
+    }),
+  };
+};
 
 /**
  * A CTRF report as a manifest. Reports made by `toCtrf` convert back without
