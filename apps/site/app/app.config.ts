@@ -30,7 +30,18 @@ export default defineAppConfig({
         },
       },
     },
-    // "Previous / next chapter" cards: icon and label share one line, and the
+    // Sidebar, "On this page" and footer labels wrap instead of being cut off with
+    // an ellipsis.
+    contentNavigation: {
+      slots: { linkTitle: 'overflow-visible text-clip whitespace-normal' },
+    },
+    contentToc: {
+      slots: { linkText: 'overflow-visible text-clip whitespace-normal' },
+    },
+    footerColumns: {
+      slots: { linkLabel: 'overflow-visible text-clip whitespace-normal' },
+    },
+    // "Previous / next" cards: icon and label share one line, and the
     // next card uses the primary color. The label comes from the slot in
     // app/pages/[[lang]]/[...slug].vue.
     contentSurround: {
@@ -47,17 +58,6 @@ export default defineAppConfig({
             // so color the label and title through descendant selectors. Light mode
             // uses emerald-700 (~5:1 on white); the primary green is only ~2.5:1.
             link: 'border-primary/40 bg-primary/5 hover:bg-primary/10 hover:border-primary [&_[data-slot=linkLeading]]:text-emerald-700 [&_[data-slot=linkTitle]]:text-emerald-700 dark:[&_[data-slot=linkLeading]]:text-primary dark:[&_[data-slot=linkTitle]]:text-primary',
-          },
-        },
-      },
-    },
-    separator: {
-      variants: {
-        orientation: {
-          // Docus renders "Edit this page or Report an issue" as a flex row
-          // inside a horizontal separator; let that row wrap on phones.
-          horizontal: {
-            container: 'max-sm:[&>div]:flex-wrap max-sm:[&>div]:justify-center',
           },
         },
       },

@@ -11,7 +11,9 @@ onMounted(() => {
 
 <template>
   <span>
-    <span class="inline-block text-primary" aria-live="polite">{{ WORDS[i] }}</span><br />
+    <!-- Screen readers get all four phrases once; the rotation is visual only. -->
+    <span class="sr-only">{{ WORDS.join(' ') }}</span>
+    <span class="inline-block text-emerald-700 dark:text-primary" aria-hidden="true">{{ WORDS[i] }}</span><br />
     Assertions don't notice. Screenshots do.
   </span>
 </template>

@@ -81,6 +81,7 @@ async function copyPage() {
         icon="i-lucide-chevron-down"
         color="neutral"
         variant="soft"
+        aria-label="More page actions"
         class="border-l border-muted"
       />
     </UDropdownMenu>

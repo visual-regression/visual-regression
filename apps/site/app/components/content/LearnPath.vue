@@ -11,6 +11,7 @@ const { data: pages } = await useAsyncData('learn-path', () =>
     .all(),
 );
 const chapters = computed(() => pages.value ?? []);
+const isFaq = (path: string) => path.endsWith('/faq');
 
 const words = (node: unknown): number => {
   if (typeof node === 'string') return node.split(/\s+/).filter(Boolean).length;
@@ -27,9 +28,15 @@ const minutes = (body: unknown) => {
   <ol class="not-prose mx-auto grid max-w-2xl divide-y divide-default border-y border-default">
     <li v-for="(c, i) in chapters" :key="c.path">
       <NuxtLink :to="c.path" class="group flex items-baseline gap-4 py-3 sm:gap-6">
-        <span class="font-mono text-xs text-primary">{{ String(i + 1).padStart(2, '0') }}</span>
+        <!-- The FAQ closes the list but is not a chapter: it keeps the column, not the number. -->
+        <span
+          class="font-mono text-xs text-emerald-700 dark:text-primary"
+          :class="{ invisible: isFaq(c.path) }"
+          aria-hidden="true"
+          >{{ String(i + 1).padStart(2, '0') }}</span
+        >
         <span class="min-w-0 flex-1">
-          <span class="block font-medium text-highlighted group-hover:text-primary">{{ c.title }}</span>
+          <span class="block font-medium text-highlighted group-hover:text-emerald-700 dark:group-hover:text-primary">{{ c.title }}</span>
           <span class="mt-0.5 hidden text-sm text-muted sm:block">{{ c.description }}</span>
         </span>
         <span class="shrink-0 font-mono text-xs text-muted">{{ minutes(c.body) }} min</span>

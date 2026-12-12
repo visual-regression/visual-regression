@@ -65,7 +65,7 @@ onBeforeUnmount(() => {
           Diff image
         </UButton>
         <span v-if="ratio !== null" class="ml-auto font-mono text-xs text-muted">
-          status: <span :class="ratio > MAX_DIFF_RATIO ? 'text-error' : 'text-success'">{{ ratio > MAX_DIFF_RATIO ? 'failed' : 'passed' }}</span>
+          status: <span :class="ratio > MAX_DIFF_RATIO ? 'text-error' : 'text-green-700 dark:text-success'">{{ ratio > MAX_DIFF_RATIO ? 'failed' : 'passed' }}</span>
           · diffRatio {{ ratio.toFixed(3) }} · maxDiffRatio {{ MAX_DIFF_RATIO }}
         </span>
       </div>
