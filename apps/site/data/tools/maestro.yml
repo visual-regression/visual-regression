@@ -14,10 +14,12 @@ reviewSurface:
   - web-app
 baselineStorage: repo
 pricingModel: freemium
-machineReadableResults: images-only
+machineReadableResults: json-report
 manifestSupport: generic
 notes:
-  - Diff images land in ~/.maestro/tests/<timestamp>/<flow>/ as step-NNN-assertScreenshot-diff.png.
-lastVerified: '2026-10-13'
+  - Since 2.12.0 a failed assertScreenshot writes its diff into the run's artifacts as assert-screenshot/step-NNN-<command>-diff.png, next to a manifest.json that lists the artifacts and a commands.json with each command's status (read from the source, not checked against a real run).
+lastVerified: '2026-12-11'
 sources:
   - https://docs.maestro.dev/reference/commands-available/assertscreenshot
+  - https://github.com/mobile-dev-inc/maestro/blob/main/CHANGELOG.md
+  - https://github.com/mobile-dev-inc/maestro/blob/main/maestro-orchestra/src/main/kotlin/maestro/orchestra/debug/BundleLayout.kt

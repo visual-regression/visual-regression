@@ -3,7 +3,7 @@ website: https://applitools.com
 summary: Hosted visual AI testing with SDKs for most runners and an Images SDK that accepts plain screenshots.
 category: hosted-review
 openSource: false
-selfHostable: false
+selfHostable: true
 hosting: cloud
 runners:
   - Selenium
@@ -18,11 +18,16 @@ reviewSurface:
   - pr
 baselineStorage: service
 pricingModel: custom
-machineReadableResults: none-cloud
+machineReadableResults: json-report
 manifestSupport: none
 notes:
   - The Ultrafast Grid renders a captured DOM in many browsers and viewports server-side.
-lastVerified: '2026-10-13'
+  - Result files depend on the SDK. The Storybook SDK writes JSON, TAP or XML files (jsonFilePath, tapFilePath, xmlFilePath) and the Cypress SDK a TAP file per spec (tapDirPath); other SDKs return the results to the test code.
+  - An on-premise Eyes Server is available besides the cloud service.
+lastVerified: '2026-12-11'
 sources:
   - https://www.npmjs.com/package/@applitools/eyes-images
   - https://applitools.com/docs/eyes/sdks/images-js/eyes
+  - https://applitools.com/docs/eyes/sdks/storybook/api/configuration
+  - https://applitools.com/docs/eyes/sdks/cypress/advanced
+  - https://applitools.com/docs/eyes/getting-started/on-premise-data-cleanup

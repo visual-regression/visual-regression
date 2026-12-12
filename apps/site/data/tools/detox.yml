@@ -16,7 +16,7 @@ pricingModel: free
 machineReadableResults: none
 manifestSupport: none
 notes:
-  - Listed because people look for it; the docs say it does not have any sort of screenshot comparison. Pair it with a diff engine or an image-snapshot matcher.
-lastVerified: '2026-10-13'
+  - Listed because people look for it. Detox has no comparison of its own; its guide shows a hand-written byte-equality check and recommends third-party snapshot comparison tools. Pair it with a diff engine or an image-snapshot matcher.
+lastVerified: '2026-12-11'
 sources:
-  - https://wix.github.io/Detox/docs/19.x/api/screenshots/
+  - https://wix.github.io/Detox/docs/guide/taking-screenshots

@@ -1,77 +1,129 @@
 <script setup lang="ts">
-// The tool list shared by /compare and the chapter-6 tool finder: one row per
-// tool, each row opens to the details and the sources behind its claims.
+// The comparison list: one row per tool, each row opens to the details and
+// the sources behind its claims. With `costs`, rows also carry the estimate.
 import type { Collections } from '@nuxt/content';
 
 type Tool = Collections['tools'];
-defineProps<{ tools: Tool[] }>();
+const props = defineProps<{
+  tools: Tool[];
+  // by tool slug; absent while the cost estimate is switched off
+  costs?: Record<string, CostRow>;
+}>();
 
-const open = ref(new Set<string>());
-const toggle = (id: string) => {
-  const next = new Set(open.value);
-  if (!next.delete(id)) next.add(id);
-  open.value = next;
+const rows = computed(() =>
+  props.tools.map((tool) => {
+    const slug = toolSlug(tool);
+    return {
+      t: tool,
+      slug,
+      anchor: toolAnchor(tool),
+      cost: props.costs?.[slug],
+    };
+  }),
+);
+
+// slugs of the rows whose details are showing
+const open = defineModel<string[]>('open', { default: () => [] });
+const isOpen = (slug: string) => open.value.includes(slug);
+const toggle = (slug: string) => {
+  open.value = isOpen(slug)
+    ? open.value.filter((s) => s !== slug)
+    : [...open.value, slug];
 };
+
+const CONFIDENCE_COLORS = { high: 'primary', medium: 'warning' } as const;
+const confidenceColor = (value: string) =>
+  CONFIDENCE_COLORS[value as keyof typeof CONFIDENCE_COLORS] ?? 'neutral';
+
+const REPO_EDIT =
+  'https://github.com/visual-regression/visual-regression/edit/main/apps/site/data';
 </script>
 
 <template>
   <div>
     <p class="border-b border-default px-3 py-1.5 text-xs text-muted">
-      Select a tool to see its details and sources.
+      Select a tool to see its details, its sources and a link to its website.
     </p>
     <ul class="divide-y divide-default text-sm">
-      <li v-for="t in tools" :key="t.id">
-        <div
-          class="flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 hover:bg-elevated/50"
-          @click="toggle(t.id)"
+      <li
+        v-for="{ t, slug, anchor, cost } in rows"
+        :id="anchor"
+        :key="t.id"
+        class="scroll-mt-24"
+      >
+        <button
+          type="button"
+          class="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-elevated/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          :aria-expanded="isOpen(slug)"
+          :aria-controls="`${anchor}-details`"
+          @click="toggle(slug)"
         >
-          <button
-            type="button"
-            class="-ml-1 flex size-5 shrink-0 items-center justify-center self-center rounded text-muted"
-            :aria-expanded="open.has(t.id)"
-            :aria-label="`Details for ${t.name}`"
-            @click.stop="toggle(t.id)"
-          >
-            <UIcon
-              name="i-lucide-chevron-down"
-              class="size-4 transition-transform"
-              :class="open.has(t.id) ? 'rotate-180' : ''"
-            />
-          </button>
-          <a
-            :href="t.website"
-            target="_blank"
-            rel="noopener"
-            class="font-medium hover:underline"
-            @click.stop
-            >{{ t.name }}</a
-          >
+          <UIcon
+            name="i-lucide-chevron-down"
+            class="-ml-1 size-4 shrink-0 self-center text-muted transition-transform"
+            :class="isOpen(slug) ? 'rotate-180' : ''"
+            aria-hidden="true"
+          />
+          <span class="font-medium text-highlighted">{{ t.name }}</span>
           <UBadge
             v-if="t.discontinued"
             color="error"
             variant="subtle"
             size="sm"
             class="-ml-1.5"
-            >discontinued</UBadge
+            >unmaintained</UBadge
+          >
+          <UBadge
+            v-if="slug === SITE_TEAM_TOOL"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="-ml-1.5"
+            >{{ SITE_TEAM_TAG }}</UBadge
           >
           <span v-if="!t.openSource" class="-ml-1.5 text-xs text-muted"
             >proprietary</span
           >
           <span class="text-xs text-muted"
-            >{{ TOOL_CATEGORIES[t.category] }} ·
-            {{ toolLabel('hosting', t.hosting) }} ·
+            >{{ toolLabel('category', t.category) }} · {{ hostingLabel(t) }} ·
             {{ toolLabel('pricingModel', t.pricingModel) }}</span
           >
-          <UBadge
-            :color="resultsColor(t.machineReadableResults)"
-            variant="subtle"
-            size="sm"
-            class="ml-auto"
+          <span
+            class="ml-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted"
           >
-            {{ toolLabel('machineReadableResults', t.machineReadableResults) }}
-          </UBadge>
-        </div>
-        <div v-if="open.has(t.id)" class="space-y-2 bg-elevated/30 px-3 py-3">
+            <span v-if="cost">
+              Estimate per month
+              <strong class="text-sm font-medium text-highlighted">{{
+                cost.view.price
+              }}</strong>
+            </span>
+            <span>
+              {{ TOOL_FIELDS.machineReadableResults }}
+              <UBadge
+                :color="resultsColor(t.machineReadableResults)"
+                variant="subtle"
+                size="sm"
+                >{{
+                  toolLabel('machineReadableResults', t.machineReadableResults)
+                }}</UBadge
+              >
+            </span>
+            <span>
+              {{ TOOL_FIELDS.manifestSupport }}
+              <UBadge
+                :color="manifestColor(t.manifestSupport)"
+                variant="subtle"
+                size="sm"
+                >{{ toolLabel('manifestSupport', t.manifestSupport) }}</UBadge
+              >
+            </span>
+          </span>
+        </button>
+        <div
+          v-show="isOpen(slug)"
+          :id="`${anchor}-details`"
+          class="space-y-2 bg-elevated/30 px-3 py-3"
+        >
           <p
             v-if="t.discontinued"
             class="flex items-start gap-2 bg-error/10 px-3 py-2 text-sm text-error"
@@ -79,6 +131,7 @@ const toggle = (id: string) => {
             <UIcon
               name="i-lucide-triangle-alert"
               class="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
             />
             <span
               >{{ t.discontinued.message }}
@@ -87,14 +140,79 @@ const toggle = (id: string) => {
                 target="_blank"
                 rel="noopener"
                 class="underline"
-                >Read the announcement</a
+                >Source</a
               >.</span
             >
           </p>
           <p>{{ t.summary }}</p>
+          <p>
+            <a
+              :href="t.website"
+              target="_blank"
+              rel="noopener"
+              class="inline-flex items-center gap-1 underline"
+              >{{ sourceLabel(t.website) }}
+              <UIcon
+                name="i-lucide-external-link"
+                class="size-3.5"
+                aria-hidden="true"
+              /><span class="sr-only">(opens in a new tab)</span></a
+            >
+          </p>
           <dl
             class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]"
           >
+            <template v-if="cost">
+              <dt class="text-muted">Estimate per month</dt>
+              <dd>
+                <span class="font-medium">{{ cost.view.price }}</span>
+                <span v-if="cost.view.priceDetail" class="text-muted">
+                  · {{ cost.view.priceDetail }}</span
+                >
+              </dd>
+              <template v-if="cost.view.plan">
+                <dt class="text-muted">Plan that fits</dt>
+                <dd>
+                  {{ cost.view.plan }}
+                  <span class="text-muted">· {{ cost.view.planDetail }}</span>
+                </dd>
+              </template>
+              <template v-if="cost.pricing">
+                <dt class="text-muted">Prices checked</dt>
+                <dd>
+                  {{ cost.pricing.fetchedAt }}
+                  <UBadge
+                    v-if="cost.stale"
+                    color="warning"
+                    variant="subtle"
+                    size="sm"
+                    >may be outdated</UBadge
+                  >
+                  <UBadge
+                    :color="confidenceColor(cost.pricing.confidence)"
+                    variant="subtle"
+                    size="sm"
+                    >confidence: {{ cost.pricing.confidence }}</UBadge
+                  >
+                  ·
+                  <a
+                    :href="cost.pricing.pricingPage"
+                    target="_blank"
+                    rel="noopener"
+                    class="underline"
+                    >pricing page</a
+                  >
+                  ·
+                  <a
+                    :href="`${REPO_EDIT}/pricing/${slug}.yml`"
+                    target="_blank"
+                    rel="noopener"
+                    class="underline"
+                    >correct the prices</a
+                  >
+                </dd>
+              </template>
+            </template>
             <dt class="text-muted">Runners</dt>
             <dd>{{ t.runners.join(', ') }}</dd>
             <dt class="text-muted">Diff engine</dt>
@@ -109,15 +227,16 @@ const toggle = (id: string) => {
             </dd>
             <dt class="text-muted">Baselines</dt>
             <dd>{{ toolLabel('baselineStorage', t.baselineStorage) }}</dd>
-            <dt class="text-muted">Manifest</dt>
+            <dt class="text-muted">
+              {{ TOOL_FIELDS.machineReadableResults }}
+            </dt>
             <dd>
-              <UBadge
-                :color="manifestColor(t.manifestSupport)"
-                variant="subtle"
-                size="sm"
-                >{{ toolLabel('manifestSupport', t.manifestSupport) }}</UBadge
-              >
+              {{
+                toolLabel('machineReadableResults', t.machineReadableResults)
+              }}
             </dd>
+            <dt class="text-muted">{{ TOOL_FIELDS.manifestSupport }}</dt>
+            <dd>{{ toolLabel('manifestSupport', t.manifestSupport) }}</dd>
             <dt class="text-muted">License</dt>
             <dd>
               {{ t.license ?? (t.openSource ? 'open source' : 'proprietary') }}
@@ -146,7 +265,7 @@ const toggle = (id: string) => {
               </span> </template
             >.
             <a
-              :href="`https://github.com/visual-regression/visual-regression/edit/main/apps/site/data/tools/${t.stem?.split('/').pop()}.yml`"
+              :href="`${REPO_EDIT}/tools/${slug}.yml`"
               target="_blank"
               rel="noopener"
               class="underline"

@@ -1,6 +1,6 @@
 name: Shot
 website: https://github.com/pedrovgs/Shot
-summary: Gradle plugin that records and verifies Android screenshots on a device or emulator and builds an HTML verification report.
+summary: Gradle plugin that records and verifies Android screenshots on a device or emulator and builds an HTML verification report and a JUnit XML file.
 category: mobile-native
 openSource: true
 license: Apache-2.0
@@ -13,10 +13,14 @@ reviewSurface:
   - local
 baselineStorage: repo
 pricingModel: free
-machineReadableResults: images-only
+machineReadableResults: junit-report
 manifestSupport: generic
 notes:
+  - Verification writes TEST-Shot.xml, a JUnit XML file with one test case per screenshot, into the report folder.
+  - The last release, 6.1.0, is from February 2024.
   - A metadata.json accompanies the screenshots; its shape was not verified for this comparison.
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-11'
 sources:
   - https://github.com/pedrovgs/Shot
+  - https://github.com/pedrovgs/Shot/blob/master/core/src/main/scala/com/karumi/shot/reports/JunitExecutionReporter.scala
+  - https://github.com/pedrovgs/Shot/releases

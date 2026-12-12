@@ -1,6 +1,6 @@
 name: Chromatic
 website: https://www.chromatic.com
-summary: Hosted visual and interaction testing from the Storybook maintainers; it re-renders a Storybook build or Playwright and Cypress DOM archives in its own browsers.
+summary: Hosted visual and interaction testing from the Storybook maintainers; it re-renders a Storybook build or archives captured during Playwright, Cypress and Vitest tests in its own browsers, and React Native stories in hosted simulators.
 category: hosted-review
 openSource: false
 license: CLI under MIT, service proprietary
@@ -10,16 +10,22 @@ runners:
   - Storybook
   - Playwright
   - Cypress
+  - Vitest (browser mode)
+  - React Native (Storybook)
 diffEngine: server-side, with a diff threshold per story
 reviewSurface:
   - pr
   - web-app
 baselineStorage: service
 pricingModel: freemium
-machineReadableResults: none-cloud
+machineReadableResults: junit-report
 manifestSupport: none
 notes:
   - Takes a Storybook build directory or DOM archives, not screenshots; images you captured yourself cannot be uploaded.
-lastVerified: '2026-10-13'
+  - The --junit-report option writes the build results to a JUnit XML file; the images stay in the service.
+lastVerified: '2026-12-11'
 sources:
   - https://www.chromatic.com/docs/cli/
+  - https://www.chromatic.com/docs/configure/
+  - https://www.chromatic.com/docs/vitest/
+  - https://www.chromatic.com/docs/react-native/

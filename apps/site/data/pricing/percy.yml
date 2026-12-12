@@ -41,7 +41,7 @@ plans:
   - name: Enterprise
     monthly: null
     notes:
-      - An add-on on top of a plan: SSO, access control, dedicated success manager, 99% uptime SLA, 2x parallel allocation.
+      - 'An add-on on top of a plan: SSO, access control, dedicated success manager, 99% uptime SLA, 2x parallel allocation.'
 confidence: high
 notes:
   - The page is BrowserStack's pricing page for every product; only the Percy plan cards are hashed and extracted.
