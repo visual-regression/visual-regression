@@ -29,7 +29,9 @@ describe('loadRun', () => {
       name: 'home',
       status: 'failed',
       needsHuman: true,
-      platform: 'linux / chrome',
+      // both come from the run's target: the entry states none
+      target: 'linux / chrome',
+      viewport: { width: 1000, height: 660 },
       images: {
         baseline: 'shots/home.png',
         actual: 'shots/home.actual.png',
@@ -42,6 +44,62 @@ describe('loadRun', () => {
       'shots/home.png',
     ]);
     expect(files.get('shots/home.png')).toBe(path.join(root, 'shots/home.png'));
+  });
+
+  it('shows the effective target of an entry and copes with a manifest that states the least', async () => {
+    const root = await tmpDir();
+    const bare = entry({
+      name: 'bare',
+      test: undefined,
+      message: undefined,
+      renderer: undefined,
+    });
+    writeFile(
+      path.join(root, 'visual-regression-manifest.json'),
+      JSON.stringify(
+        manifest(
+          [
+            entry({
+              name: 'phone',
+              comparison: {
+                diffRatio: 0.12,
+                engine: { name: 'pixelmatch', version: '7.1.0' },
+              },
+              // only what differs from the run's target
+              target: {
+                browser: { name: 'webkit' },
+                viewport: { width: 390, height: 844 },
+              },
+              renderer: undefined,
+            }),
+          ],
+          {},
+        ),
+      ),
+    );
+    writeFile(
+      path.join(root, 'visual-regression-manifest.bare.json'),
+      JSON.stringify(
+        manifest([bare], { runner: undefined, target: undefined }),
+      ),
+    );
+    const { data } = loadRun(root, 'Run');
+    const byName = Object.fromEntries(data.entries.map((e) => [e.name, e]));
+    expect(byName.phone).toMatchObject({
+      target: 'linux / webkit',
+      viewport: { width: 390, height: 844 },
+      comparison: { engine: { name: 'pixelmatch', version: '7.1.0' } },
+    });
+    expect(byName.bare.target).toBe('');
+    expect(byName.bare.viewport).toBeUndefined();
+    expect(byName.bare.test).toBeUndefined();
+    expect(byName.bare.message).toBeUndefined();
+
+    writeFile(
+      path.join(root, 'only/visual-regression-manifest.json'),
+      JSON.stringify(manifest([bare], { runner: undefined })),
+    );
+    expect(loadRun(path.join(root, 'only'), 'Run').data.runner).toBeUndefined();
   });
 
   it('merges several manifests and sorts the entries that need a human first', async () => {

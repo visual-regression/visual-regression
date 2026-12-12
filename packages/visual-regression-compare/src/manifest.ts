@@ -36,19 +36,20 @@ export const createManifestWriter = (
       tool: options.manifest.tool ?? {
         name: TOOL_NAME,
         version: packageVersion(),
+        config: {
+          engine:
+            typeof options.engine === 'object'
+              ? options.engine.name
+              : (options.engine ?? 'pixelmatch'),
+          engineOptions: options.engineOptions ?? {},
+          limits: options.limits ?? {},
+          onMissingBaseline: options.onMissingBaseline ?? 'fail',
+          onSizeMismatch: options.onSizeMismatch ?? 'fail',
+          update: options.update ?? 'none',
+        },
       },
-      runner: options.manifest.runner ?? { name: TOOL_NAME },
-      options: {
-        engine:
-          typeof options.engine === 'object'
-            ? options.engine.name
-            : (options.engine ?? 'pixelmatch'),
-        engineOptions: options.engineOptions ?? {},
-        limits: options.limits ?? {},
-        onMissingBaseline: options.onMissingBaseline ?? 'fail',
-        onSizeMismatch: options.onSizeMismatch ?? 'fail',
-        update: options.update ?? 'none',
-      },
+      runner: options.manifest.runner,
+      target: options.manifest.target,
     },
     { writeDelayMs: 200 },
   );

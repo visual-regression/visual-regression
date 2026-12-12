@@ -209,8 +209,9 @@ describe('fromPlaywrightReport', () => {
         expectRealOutput(manifest, root, expectations);
         expect(manifest.runner).toMatchObject({
           name: 'playwright',
-          projects: ['chromium'],
+          extra: { playwright: { projects: ['chromium'] } },
         });
+        expect(manifest.target).toEqual({ os: { name: platform } });
         const failed = must(
           manifest.entries.find((e) => e.name === `box-b-chromium-${platform}`),
         );
@@ -231,7 +232,7 @@ describe('fromPlaywrightReport', () => {
               path: `test-results/${mode}/box-box-b-chromium/box-b-diff.png`,
             },
           },
-          platform: { osPlatform: platform, browser: { name: 'chromium' } },
+          target: { browser: { name: 'chromium' } },
           message: 'Error: expect(locator).toHaveScreenshot(expected) failed',
         });
         const missing = must(
@@ -315,9 +316,9 @@ describe('fromPlaywrightReport', () => {
       runner: {
         name: 'playwright',
         version: '1.63.0',
-        mode: 'run',
-        projects: ['chromium', 'webkit'],
+        extra: { playwright: { projects: ['chromium', 'webkit'] } },
       },
+      target: { os: { name: 'linux' } },
     });
     expect(manifest.entries).toEqual([
       {
@@ -328,7 +329,11 @@ describe('fromPlaywrightReport', () => {
           retry: 0,
         },
         status: 'created',
-        comparison: { diffRatio: 0, maxDiffRatio: 0.01 },
+        comparison: {
+          diffRatio: 0,
+          maxDiffRatio: 0.01,
+          engine: { name: 'pixelmatch' },
+        },
         images: {
           baseline: {
             path: 'tests/home.spec.ts-snapshots/footer-chromium-linux.png',
@@ -342,9 +347,7 @@ describe('fromPlaywrightReport', () => {
         },
         baselineWritten: true,
         recordedAt: '2026-09-25T10:00:00.000Z',
-        platform: { osPlatform: 'linux', browser: { name: 'chromium' } },
-        viewport: undefined,
-        options: undefined,
+        target: { browser: { name: 'chromium' } },
         renderer: { backend: 'native', browser: 'chromium' },
         hashes: { actual: expect.any(String) },
         message: `Error: A snapshot doesn't exist at ${root}/tests/home.spec.ts-snapshots/footer-chromium-linux.png, writing actual.`,
@@ -357,7 +360,11 @@ describe('fromPlaywrightReport', () => {
           retry: 0,
         },
         status: 'failed',
-        comparison: { diffRatio: 0.02, maxDiffRatio: 0.01 },
+        comparison: {
+          diffRatio: 0.02,
+          maxDiffRatio: 0.01,
+          engine: { name: 'pixelmatch' },
+        },
         images: {
           baseline: {
             path: 'tests/home.spec.ts-snapshots/header-chromium-linux.png',
@@ -375,9 +382,7 @@ describe('fromPlaywrightReport', () => {
         },
         baselineWritten: false,
         recordedAt: '2026-09-25T10:00:00.000Z',
-        platform: { osPlatform: 'linux', browser: { name: 'chromium' } },
-        viewport: undefined,
-        options: undefined,
+        target: { browser: { name: 'chromium' } },
         renderer: { backend: 'native', browser: 'chromium' },
         hashes: {
           baseline: expect.any(String),
@@ -394,7 +399,11 @@ describe('fromPlaywrightReport', () => {
           retry: 0,
         },
         status: 'missing-baseline',
-        comparison: { diffRatio: 0, maxDiffRatio: 0.01 },
+        comparison: {
+          diffRatio: 0,
+          maxDiffRatio: 0.01,
+          engine: { name: 'pixelmatch' },
+        },
         images: {
           baseline: {
             path: 'tests/home.spec.ts-snapshots/header-webkit-linux.png',
@@ -408,12 +417,7 @@ describe('fromPlaywrightReport', () => {
         },
         baselineWritten: false,
         recordedAt: expect.any(String),
-        platform: {
-          osPlatform: 'linux',
-          browser: { name: 'webkit', version: '18' },
-        },
-        viewport: undefined,
-        options: undefined,
+        target: { browser: { name: 'webkit', version: '18' } },
         renderer: {
           backend: 'native',
           browser: 'webkit',
@@ -439,7 +443,7 @@ describe('fromPlaywrightReport', () => {
       manifest.entries.map((e) => [
         e.name,
         e.images.baseline.path,
-        e.test.filePath,
+        e.test?.filePath,
       ]),
     ).toEqual([
       [
@@ -520,12 +524,11 @@ describe('fromPlaywrightReport', () => {
         diff: { path: null },
       },
     });
-    expect(manifest.entries[0]?.platform).toBeUndefined();
+    expect(manifest.entries[0]?.target).toBeUndefined();
     expect(manifest.runner).toEqual({
       name: 'playwright',
       version: undefined,
-      mode: 'run',
-      projects: [],
+      extra: { playwright: { projects: [] } },
     });
     expect(() => fromPlaywrightReport({} as never)).toThrow(
       /Not a Playwright JSON report/,

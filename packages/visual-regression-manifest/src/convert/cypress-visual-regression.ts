@@ -130,6 +130,8 @@ export const fromCypressVisualRegression = ({
         { maxDiffRatio, maxDiffPixels, colorThreshold, colorMetric },
         actualSize ?? baselineSize,
       ),
+      // the plugin compares with pixelmatch and nothing else
+      engine: { name: 'pixelmatch' },
       baselineSize,
       actualSize,
     });

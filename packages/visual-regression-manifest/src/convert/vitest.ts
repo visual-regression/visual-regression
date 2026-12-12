@@ -201,9 +201,10 @@ export const fromVitestScreenshots = ({
       ),
       baselineSize,
       actualSize,
-      platform: parsed.os
+      // the file name carries both: `button-chromium-darwin`
+      target: parsed.os
         ? {
-            osPlatform: parsed.os,
+            os: { name: parsed.os },
             ...(parsed.browser && { browser: { name: parsed.browser } }),
           }
         : undefined,

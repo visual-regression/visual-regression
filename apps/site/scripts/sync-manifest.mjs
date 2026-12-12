@@ -489,7 +489,7 @@ const table = (obj, at) => {
       ].join('\n')
     : '_An open object: any keys._';
 };
-// the inline objects of a definition, each a section named by its path (`entry.platform`)
+// the inline objects of a definition, each a section named by its path (`entry.comparison`)
 const nested = (def, at) =>
   Object.entries(def.properties ?? {})
     .map(([name, d]) => [`${at}.${name}`, d, objectOf(d)])
@@ -516,15 +516,11 @@ const ORDER = [
   'renderer',
   'target',
   'subject',
-  'entryOptions',
   'tool',
   'runner',
-  'platform',
+  'host',
   'ci',
   'summary',
-  'upload',
-  'browser',
-  'viewport',
   'extra',
 ];
 const defs = Object.keys(schema.$defs);

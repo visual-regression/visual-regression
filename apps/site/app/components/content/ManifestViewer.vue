@@ -4,9 +4,16 @@
  * manifests and images never leave the browser. A run can come as a folder,
  * as a zip (dropped, chosen, or fetched from a URL by the browser) or as
  * several of those. It mirrors the package's
- * merge rules (identity = name + test file + platform + renderer + variant,
- * a later CI attempt wins) without importing the Node-only package.
+ * merge rules (identity = name + test file + target + renderer + variant,
+ * a later CI attempt wins) without importing the Node-only package: only its
+ * two modules that run anywhere, the effective target of an entry and the
+ * format version check.
  */
+import data from '~/generated/manifest.json';
+import { effectiveTarget } from '../../../../../packages/visual-regression-manifest/src/target';
+import type { ManifestTarget } from '../../../../../packages/visual-regression-manifest/src/types';
+import { specVersionMismatch } from '../../../../../packages/visual-regression-manifest/src/version';
+
 type Status =
   | 'passed'
   | 'failed'
@@ -17,7 +24,7 @@ type Status =
 
 type Entry = {
   name: string;
-  test: { filePath: string; titlePath: string[]; retry: number };
+  test?: { filePath: string; titlePath: string[]; retry?: number };
   status: Status;
   comparison: { diffRatio: number; maxDiffRatio?: number; colorThreshold?: number; colorMetric?: string };
   images: {
@@ -25,11 +32,10 @@ type Entry = {
     actual: { path: string | null; width?: number; height?: number };
     diff: { path: string | null };
   };
-  platform?: { osPlatform: string; browser?: { name: string; version?: string } };
+  target?: ManifestTarget;
   renderer?: { backend: string; name?: string; browser?: string };
   variant?: string;
-  viewport?: { width: number; height: number };
-  message: string;
+  message?: string;
   recordedAt: string;
 };
 
@@ -39,7 +45,8 @@ type Manifest = {
   projectRoot: string;
   ci: { runAttempt?: string; buildId?: string; pullRequest?: { number: number } | null } | null;
   tool: { name: string; version?: string };
-  runner: { name: string; version?: string };
+  runner?: { name: string; version?: string };
+  target?: ManifestTarget;
   entries: Entry[];
 };
 
@@ -119,10 +126,11 @@ const findFile = (relative: string | null, warn: (message: string) => void) => {
   return best[0];
 };
 
-const platformLabel = (entry: Entry) => {
+// `entry.target` is the effective target here: `run` resolves it for every entry it shows
+const targetLabel = (entry: Entry) => {
   const parts = [
-    entry.platform?.osPlatform,
-    entry.platform?.browser?.name,
+    entry.target?.os?.name,
+    entry.target?.browser?.name,
     entry.variant,
   ].filter(Boolean);
   const renderer =
@@ -131,16 +139,16 @@ const platformLabel = (entry: Entry) => {
           .filter(Boolean)
           .join(' ')
       : '';
-  const platform = parts.join(' / ');
-  return renderer ? (platform ? `${platform} (${renderer})` : renderer) : platform;
+  const target = parts.join(' / ');
+  return renderer ? (target ? `${target} (${renderer})` : renderer) : target;
 };
 
 const entryKey = (entry: Entry) =>
   [
     entry.name,
-    entry.test.filePath,
-    entry.platform?.osPlatform ?? '',
-    entry.platform?.browser?.name ?? '',
+    entry.test?.filePath ?? '',
+    entry.target?.os?.name ?? '',
+    entry.target?.browser?.name ?? '',
     entry.renderer && entry.renderer.backend !== 'native'
       ? `${entry.renderer.backend} ${entry.renderer.name ?? entry.renderer.browser ?? ''}`
       : '',
@@ -152,7 +160,8 @@ const run = computed(() => {
   const warnings = new Set<string>();
   const warn = (message: string) => warnings.add(message);
   for (const { label, manifest, attempt } of manifests.value) {
-    for (const entry of manifest.entries) {
+    for (const stated of manifest.entries) {
+      const entry = { ...stated, target: effectiveTarget(stated, manifest) };
       const key = entryKey(entry);
       const existing = byKey.get(key);
       if (existing && existingAttempt.get(key)! > attempt) continue;
@@ -182,7 +191,7 @@ const run = computed(() => {
   const entries = [...byKey.values()].sort(
     (a, b) =>
       order(a) - order(b) ||
-      a.test.filePath.localeCompare(b.test.filePath) ||
+      (a.test?.filePath ?? '').localeCompare(b.test?.filePath ?? '') ||
       a.name.localeCompare(b.name),
   );
   return { entries, warnings: [...warnings] };
@@ -250,6 +259,11 @@ const load = async (incoming: RunFile[], earlier: string[] = []) => {
         !Array.isArray(json.entries)
       ) {
         errors.value.push(`${path}: not a visual regression manifest (reportFormat ${JSON.stringify(json.reportFormat)})`);
+        continue;
+      }
+      const mismatch = specVersionMismatch(String(json.specVersion), data.specVersion);
+      if (mismatch) {
+        errors.value.push(`${path}: ${mismatch}`);
         continue;
       }
       found.push({
@@ -494,7 +508,7 @@ const reset = () => {
             from {{ manifests.length }} manifest{{ manifests.length === 1 ? '' : 's' }},
             {{ manifests[0]?.manifest.tool.name }}
             {{ manifests[0]?.manifest.tool.version ?? '' }}
-            on {{ manifests[0]?.manifest.runner.name }}
+            <template v-if="manifests[0]?.manifest.runner">on {{ manifests[0].manifest.runner.name }}</template>
           </span>
           <UButton size="xs" variant="ghost" color="neutral" class="ml-auto" @click="reset">
             Load another run
@@ -527,8 +541,8 @@ const reset = () => {
                 <span class="min-w-0">
                   <span class="block truncate font-medium">{{ entry.name }}</span>
                   <span class="block truncate text-xs text-muted">
-                    {{ entry.test.filePath || entry.test.titlePath.join(' › ') || entry.source }}
-                    <template v-if="platformLabel(entry)"> · {{ platformLabel(entry) }}</template>
+                    {{ entry.test?.filePath || entry.test?.titlePath.join(' › ') || entry.source }}
+                    <template v-if="targetLabel(entry)"> · {{ targetLabel(entry) }}</template>
                   </span>
                 </span>
               </button>
@@ -543,14 +557,14 @@ const reset = () => {
                 diff {{ percent(current.comparison.diffRatio) }}
                 <template v-if="current.comparison.maxDiffRatio !== undefined"> · max {{ percent(current.comparison.maxDiffRatio) }}</template>
                 <template v-if="current.comparison.colorThreshold !== undefined"> · color tolerance {{ current.comparison.colorThreshold }} ({{ current.comparison.colorMetric }})</template>
-                <template v-if="current.viewport"> · {{ current.viewport.width }}×{{ current.viewport.height }}</template>
-                <template v-if="platformLabel(current)"> · {{ platformLabel(current) }}</template>
+                <template v-if="current.target?.viewport?.width && current.target.viewport.height"> · {{ current.target.viewport.width }}×{{ current.target.viewport.height }}</template>
+                <template v-if="targetLabel(current)"> · {{ targetLabel(current) }}</template>
               </span>
             </div>
-            <p v-if="current.test.titlePath.length || current.test.filePath" class="text-sm text-muted">
+            <p v-if="current.test && (current.test.titlePath.length || current.test.filePath)" class="text-sm text-muted">
               {{ current.test.titlePath.join(' › ') }}
               <template v-if="current.test.filePath"> <code class="break-all">{{ current.test.filePath }}</code></template>
-              <template v-if="current.test.retry > 0"> · attempt {{ current.test.retry + 1 }}</template>
+              <template v-if="current.test.retry"> · attempt {{ current.test.retry + 1 }}</template>
             </p>
             <p v-if="current.message" class="text-sm">{{ current.message }}</p>
 

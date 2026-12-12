@@ -12,12 +12,10 @@ import { readPngSize } from '../png';
 import type {
   Manifest,
   ManifestColorMetric,
-  ManifestEntryOptions,
-  ManifestEntryPlatform,
+  ManifestEngine,
   ManifestRenderer,
   ManifestStatus,
   ManifestTarget,
-  ManifestViewport,
 } from '../types';
 
 /**
@@ -44,13 +42,21 @@ export type ImageTriple = {
   maxDiffPixels?: number;
   colorThreshold?: number;
   colorMetric?: ManifestColorMetric;
+  /**
+   * The diff engine that compared the images, when you know it for certain.
+   */
+  engine?: ManifestEngine;
+  /**
+   * The settings the engine ran with.
+   */
+  engineOptions?: Record<string, unknown>;
   baselineWritten?: boolean;
   message?: string;
-  platform?: ManifestEntryPlatform;
+  /**
+   * What this screenshot is a picture of, where it differs from the run's `target`.
+   */
   target?: ManifestTarget;
   variant?: string;
-  viewport?: ManifestViewport;
-  options?: ManifestEntryOptions;
   renderer?: ManifestRenderer;
 };
 
@@ -111,15 +117,14 @@ export const fromImageTriples = ({
         }),
       diffRatio: triple.diffRatio,
       ...entryLimits(triple, actualSize ?? baselineSize),
+      engine: triple.engine,
+      engineOptions: triple.engineOptions,
       baselineWritten: triple.baselineWritten,
       message: triple.message,
       baselineSize,
       actualSize,
-      platform: triple.platform,
       target: triple.target,
       variant: triple.variant,
-      viewport: triple.viewport,
-      options: triple.options,
       renderer: triple.renderer,
     });
   }

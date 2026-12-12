@@ -6,7 +6,8 @@ export type ViewerData = {
   /** Number of manifest files the run was merged from. */
   manifests: number;
   tool: { name: string; version?: string };
-  runner: { name: string; version?: string };
+  /** What ran the tests, when the manifests say. */
+  runner?: { name: string; version?: string };
   counts: Record<ManifestStatus, number>;
   warnings: string[];
   entries: ViewerEntry[];
@@ -18,11 +19,13 @@ export type ViewerEntry = {
   name: string;
   status: ManifestStatus;
   needsHuman: boolean;
-  test: { filePath: string; titlePath: string[]; retry: number };
-  /** `linux / chrome (docker chromium)` or `''`. */
-  platform: string;
+  /** Left out when the manifest names no test for the entry. */
+  test?: { filePath: string; titlePath: string[]; retry?: number };
+  /** The entry's effective target as a label: `linux / chrome (docker chromium)` or `''`. */
+  target: string;
+  /** The viewport of the effective target, in CSS pixels. */
   viewport?: { width: number; height: number };
-  message: string;
+  message?: string;
   /** The manifest file the entry came from, relative to the run directory. */
   source: string;
   comparison: {
@@ -30,6 +33,7 @@ export type ViewerEntry = {
     maxDiffRatio?: number;
     colorThreshold?: number;
     colorMetric?: string;
+    engine?: { name: string; version?: string };
   };
   /** URLs relative to the page, `null` when the file is not part of the run. */
   images: {

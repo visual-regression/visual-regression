@@ -84,16 +84,13 @@ describe('fromLostPixel', () => {
       lostPixel: { baselinesWithoutShot: ['gone.png'] },
     });
     expect(
-      manifest.entries.map((e) => [e.name, e.status, e.variant, e.platform]),
+      manifest.entries.map((e) => [e.name, e.status, e.variant, e.target]),
     ).toEqual([
       ['about__[w1024px]', 'passed', 'w1024px', undefined],
-      [
-        name,
-        'failed',
-        'w320px|chromium',
-        { osPlatform: process.platform, browser: { name: 'chromium' } },
-      ],
+      [name, 'failed', 'w320px|chromium', { browser: { name: 'chromium' } }],
     ]);
+    // the OS is the run's: Lost Pixel drives its browsers on the machine it runs on
+    expect(manifest.target).toEqual({ os: { name: process.platform } });
     expect(manifest.entries[1].comparison).toEqual({
       diffRatio: 0,
       maxDiffRatio: 0.5,

@@ -6,10 +6,9 @@ import type {
   ManifestColorMetric,
   ManifestEntry,
   ManifestEntryInput,
-  ManifestEntryPlatform,
   ManifestExtra,
   ManifestStatus,
-  ManifestViewport,
+  ManifestTarget,
 } from 'visual-regression-manifest';
 
 /** Decoded image: 8-bit RGBA, row by row. */
@@ -34,8 +33,10 @@ export type EngineResult = {
 
 /** Both images have the same size by the time an engine sees them (see `SizeMismatch`). */
 export type DiffEngine = {
-  /** Recorded as `extra.visualRegressionCompare.engine`. */
+  /** Recorded as `comparison.engine.name`. */
   name: string;
+  /** Recorded as `comparison.engine.version`. Leave it out when it is not known for certain. */
+  version?: string;
   /** The manifest's `comparison.colorMetric`. */
   colorMetric: ManifestColorMetric;
   /** The per-pixel color tolerance used, recorded as `comparison.colorThreshold`. */
@@ -136,12 +137,7 @@ export type CompareFiles = {
 /** Entry fields a runner states itself; they are recorded as given. */
 export type CompareEntryFields = Pick<
   ManifestEntryInput,
-  | 'options'
-  | 'renderer'
-  | 'attachments'
-  | 'baselineExtra'
-  | 'target'
-  | 'subject'
+  'renderer' | 'attachments' | 'baselineExtra' | 'subject'
 >;
 
 /** The images `compare` can hand back next to the entry. `baseline` and `actual` are the sizes that were compared (padded or cropped, when sizes differed). */
@@ -159,8 +155,8 @@ export type CompareInput = {
   name: string;
   actual: Uint8Array;
   test?: { filePath?: string; titlePath?: string[]; retry?: number };
-  platform?: ManifestEntryPlatform;
-  viewport?: ManifestViewport;
+  /** What this screenshot shows, where it differs from the run's `target`. */
+  target?: ManifestTarget;
   variant?: string;
   extra?: ManifestExtra;
   /** Capture plus preceding time in milliseconds, recorded as the entry's `duration`. */
@@ -169,7 +165,7 @@ export type CompareInput = {
   options?: CompareOptions;
   /** Where the files are, instead of the store and layout. */
   files?: CompareFiles;
-  /** Entry fields recorded as given (the comparer's own `options` block is replaced by `entry.options`). */
+  /** Entry fields recorded as given. */
   entry?: CompareEntryFields;
 };
 
@@ -290,10 +286,13 @@ export type ComparerOptions = {
     path?: string;
     /** Absolute path every manifest path is relative to; default the working directory. */
     projectRoot?: string;
+    /** What writes the manifest; default this package, with the comparer's settings as its `config`. */
     tool?: ManifestHeaderInput['tool'];
+    /** What ran the tests. Left out of the manifest when not given. */
     runner?: ManifestHeaderInput['runner'];
-    /** Metadata recorded on every entry that does not state its own. */
-    platform?: CompareInput['platform'];
+    /** What the screenshots of the run show; a screenshot states what differs as its own `target`. */
+    target?: ManifestTarget;
+    /** Recorded on every entry that does not state its own. */
     variant?: string;
   };
   plugins?: Plugin[];

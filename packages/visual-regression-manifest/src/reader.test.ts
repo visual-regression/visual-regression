@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { manifest, tmpDir } from '../__tests__/helpers';
+import { MANIFEST_SPEC_VERSION } from './constants';
 import {
   findManifestFiles,
   isManifest,
@@ -47,6 +48,44 @@ describe('parseManifest', () => {
     });
     expect(() => parseManifestJson('{', 'broken.json')).toThrow(
       /Invalid manifest broken.json: \(root\): not valid JSON/,
+    );
+  });
+
+  it('refuses another format version with one issue that names both versions', () => {
+    // the shape `1.0.0-beta.1` had: a required `options`, `platform` for the host
+    const older = {
+      reportFormat: 'visual-regression-manifest',
+      specVersion: '1.0.0-beta.1',
+      createdAt: '2026-09-22T10:00:00.000Z',
+      updatedAt: '2026-09-22T10:03:00.000Z',
+      projectRoot: '/home/runner/work/r/r',
+      platform: { osPlatform: 'linux', arch: 'x64' },
+      ci: null,
+      tool: { name: 'x' },
+      options: {},
+      runner: { name: 'cypress', testingType: 'e2e' },
+      summary: manifest([]).summary,
+      entries: [],
+    };
+    expect(validateManifest(older)).toEqual([
+      {
+        path: 'specVersion',
+        message: `the manifest has the format version 1.0.0-beta.1, a pre-release, and this reader is for ${MANIFEST_SPEC_VERSION}: pre-release versions are read only by the release that wrote them`,
+      },
+    ]);
+    expect(isManifest(older)).toBe(false);
+    expect(() => parseManifest(older, 'old.json')).toThrow(
+      `Invalid manifest old.json: specVersion: the manifest has the format version 1.0.0-beta.1`,
+    );
+    expect(validateManifest({ ...manifest(), specVersion: '2.0.0' })).toEqual([
+      {
+        path: 'specVersion',
+        message: `the manifest has the format version 2.0.0 and this reader is for ${MANIFEST_SPEC_VERSION}: it reads major version 1 only`,
+      },
+    ]);
+    // a stable version of the same major is read
+    expect(validateManifest({ ...manifest(), specVersion: '1.4.0' })).toEqual(
+      [],
     );
   });
 

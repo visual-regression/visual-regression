@@ -55,7 +55,7 @@ describe('fromImageTriples', () => {
     expect(manifest.entries).toMatchObject([
       {
         name: 'about',
-        test: { filePath: '' },
+        test: undefined,
         status: 'passed',
         images: {
           baseline: { path: 'shots/about.png', width: 2, height: 2 },
@@ -111,13 +111,18 @@ describe('fromImageTriples', () => {
           name: 'a (mobile)',
           status: 'updated',
           baselineWritten: true,
+          testFile: 'e2e/a.spec.ts',
           retry: 1,
+          engine: { name: 'odiff', version: '4.1.0' },
+          engineOptions: { antialiasing: true },
+          target: { browser: { name: 'webkit' } },
         },
         {
           baseline: 'expected/b.png',
           actual: 'out/b.png',
           diff: null,
           status: 'created',
+          testFile: 'e2e/a.spec.ts',
         },
       ],
     });
@@ -125,7 +130,13 @@ describe('fromImageTriples', () => {
     expect(manifest.entries[0]).toMatchObject({
       status: 'updated',
       baselineWritten: true,
-      test: { retry: 1 },
+      test: { filePath: 'e2e/a.spec.ts', titlePath: [], retry: 1 },
+      comparison: {
+        engine: { name: 'odiff', version: '4.1.0' },
+        options: { antialiasing: true },
+      },
+      target: { browser: { name: 'webkit' } },
+      renderer: { backend: 'native', browser: 'webkit' },
       images: {
         actual: { path: 'out/a-received.png' },
         diff: { path: 'out/a-delta.png' },

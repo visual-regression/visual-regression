@@ -82,7 +82,7 @@ describe('paths', () => {
     expect(toRepoPath('examples/next', 'a/b.png')).toBe(
       'examples/next/a/b.png',
     );
-    // an absolute imagesPath one level up still lands inside the repository
+    // a baseline folder one level up still lands inside the repository
     expect(toRepoPath('examples/next', '../shared/b.png')).toBe(
       'examples/shared/b.png',
     );

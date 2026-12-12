@@ -8,8 +8,7 @@ const entry = (overrides: Partial<ViewerEntry> = {}): ViewerEntry => ({
   status: 'failed',
   needsHuman: true,
   test: { filePath: 'e2e/home.cy.ts', titlePath: ['home'], retry: 0 },
-  platform: '',
-  message: '',
+  target: '',
   source: 'visual-regression-manifest.json',
   comparison: { diffRatio: 0.1234 },
   images: { baseline: null, actual: null, diff: null },
@@ -71,6 +70,12 @@ describe('renderSummary', () => {
     const text = renderSummary(data(many));
     expect(text.match(/^\| shot/gm)).toHaveLength(MAX_LISTED);
     expect(text).toContain('…and 3 more.');
+  });
+
+  it('lists a screenshot that belongs to no test', () => {
+    expect(renderSummary(data([entry({ test: undefined })]))).toContain(
+      '| home | failed | - | 12.34% |',
+    );
   });
 
   it('mentions the warnings of the run', () => {

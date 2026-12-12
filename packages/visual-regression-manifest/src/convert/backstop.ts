@@ -106,7 +106,9 @@ export const fromBackstopReport = (
         pair.misMatchThreshold === undefined
           ? undefined
           : percent(pair.misMatchThreshold),
-      message: pair.error ?? '',
+      message: pair.error,
+      // BackstopJS compares with Resemble.js and nothing else
+      engine: { name: 'resemble' },
       baselineSize: readPngSize(baseline),
       actualSize: readPngSize(actual),
       variant: pair.viewportLabel,

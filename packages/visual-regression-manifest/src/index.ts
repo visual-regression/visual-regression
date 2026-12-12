@@ -16,6 +16,8 @@ export {
 } from './limits';
 export { readPngSize } from './png';
 export { countByStatus, summarize } from './summary';
+export { effectiveTarget } from './target';
+export { specVersionMismatch } from './version';
 export {
   DEFAULT_TOOL,
   ManifestBuilder,
@@ -24,8 +26,8 @@ export {
   compareEntries,
   createManifestHeader,
   diffSiblingOf,
+  detectHost,
   hashesOf,
-  hostPlatform,
   nameFromImagePath,
   nativeRenderer,
   type ImageSize,
@@ -60,9 +62,9 @@ export {
   entryKey,
   keyHash,
   mergeManifests,
-  platformLabel,
   rendererLabel,
   selectEntries,
+  targetLabel,
   type EntrySelection,
   type ManifestSource,
   type MergeOptions,

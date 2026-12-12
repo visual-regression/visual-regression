@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import tmp from 'tmp-promise';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readManifestFile } from 'visual-regression-manifest';
 import { loadConfig, configArg } from './config';
 import { runCli } from './run';
 import { makePng } from './test-utils';
@@ -32,6 +33,45 @@ describe('runCli', () => {
   it('prints help and the version', async () => {
     expect((await cli('--help')).log).toContain('visual-regression-compare');
     expect((await cli('--version')).log).toMatch(/\d+\.\d+\.\d+/);
+  });
+
+  it('writes a manifest the reader accepts, with the runner and the target it was told', async () => {
+    put('base/a.png', makePng(8, 8));
+    put('in/a.png', makePng(8, 8, undefined, 2));
+    const args = [file('in'), '--baseline', file('base'), '--concurrency', '1'];
+    await cli(...args, '--manifest', file('plain.json'));
+    const plain = readManifestFile(file('plain.json'));
+    expect(plain).not.toHaveProperty('runner');
+    expect(plain).not.toHaveProperty('target');
+    expect(plain.tool).toMatchObject({
+      name: 'visual-regression-compare',
+      config: { engine: 'pixelmatch', update: 'none' },
+    });
+    expect(plain.entries[0].comparison.engine).toMatchObject({
+      name: 'pixelmatch',
+    });
+
+    await cli(
+      ...args,
+      '--manifest',
+      file('told.json'),
+      '--runner',
+      'my-runner',
+      '--target',
+      'linux/chrome',
+      '--include-aa',
+    );
+    const told = readManifestFile(file('told.json'));
+    expect(told.runner).toEqual({ name: 'my-runner' });
+    expect(told.target).toEqual({
+      os: { name: 'linux' },
+      browser: { name: 'chrome' },
+    });
+    expect(told.entries[0]).toMatchObject({
+      comparison: { options: { includeAA: true } },
+      renderer: { backend: 'native', browser: 'chrome' },
+    });
+    expect(told.entries[0]).not.toHaveProperty('target');
   });
 
   it('compares folders: exit 1 on a failure, 0 once nothing fails', async () => {

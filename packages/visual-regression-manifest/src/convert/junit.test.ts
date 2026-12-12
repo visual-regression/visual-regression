@@ -106,7 +106,7 @@ describe('toJUnit', () => {
         entry({
           name: `<a & "b">`,
           message: `it's 1 < 2\nsecond line\u0007`,
-          test: { filePath: '', titlePath: [], retry: 0 },
+          test: undefined,
         }),
       ]),
     );
@@ -117,6 +117,15 @@ describe('toJUnit', () => {
     // without a test file the runner names the suite
     expect(xml).toContain('<testsuite name="cypress" tests="1"');
     expect(xml).toContain('classname="cypress" time="0.000"');
+    // and without a runner, the tool that wrote the manifest
+    const noRunner = toJUnit(
+      manifest([entry({ test: undefined })], {
+        runner: undefined,
+        tool: { name: 'my-tool' },
+      }),
+    );
+    expect(noRunner).toContain('<testsuite name="my-tool" tests="1"');
+    expect(noRunner).toContain('name="home_#0" classname="my-tool"');
   });
 
   it('writes the attachment paths a reader of the report expects', () => {

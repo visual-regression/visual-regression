@@ -92,12 +92,12 @@ export const entry = (
   },
   baselineWritten: false,
   recordedAt: '2026-09-22T10:00:00.000Z',
-  platform: {
-    osPlatform: 'linux',
+  target: {
+    os: { name: 'linux' },
     arch: 'x64',
     browser: { name: 'electron', version: '130' },
+    viewport: { width: 1000, height: 660 },
   },
-  viewport: { width: 1000, height: 660 },
   renderer: { backend: 'native', browser: 'electron', browserVersion: '130' },
   hashes: { baseline: 'f'.repeat(64), actual: '0'.repeat(64) },
   message:
@@ -114,7 +114,7 @@ export const manifest = (
   createdAt: '2026-09-22T10:00:00.000Z',
   updatedAt: '2026-09-22T10:03:00.000Z',
   projectRoot: '/home/runner/work/r/r',
-  platform: { osPlatform: 'linux', arch: 'x64', osRelease: '6.8.0' },
+  host: { os: { name: 'linux', release: '6.8.0' }, arch: 'x64' },
   ci: {
     provider: 'github',
     repositoryName: 'o/r',
@@ -134,25 +134,33 @@ export const manifest = (
   tool: {
     name: '@pixsame/cypress-plugin-visual-regression-diff',
     version: '4.3.0',
+    config: { maxDiffThreshold: 0.01 },
   },
-  options: { updateImages: 'failures-only' },
   runner: {
     name: 'cypress',
     version: '16.1.0',
-    testingType: 'e2e',
-    mode: 'run',
     configFile: 'cypress.config.ts',
+    specs: ['cypress/e2e/home.cy.ts'],
+    baseUrl: null,
+    extra: {
+      cypress: {
+        testingType: 'e2e',
+        mode: 'run',
+        specPattern: 'cypress/e2e/**/*.cy.ts',
+        cloud: { runUrl: 'https://cloud.cypress.io/x', parallel: false },
+      },
+    },
+  },
+  target: {
+    kind: 'browser',
+    os: { name: 'linux' },
     browser: {
       name: 'electron',
       version: '130',
       family: 'chromium',
       headless: true,
     },
-    specs: ['cypress/e2e/home.cy.ts'],
-    specPattern: 'cypress/e2e/**/*.cy.ts',
-    baseUrl: null,
     viewport: { width: 1000, height: 660 },
-    cloud: { runUrl: 'https://cloud.cypress.io/x', parallel: false },
   },
   summary: summarize(overrides.entries ?? entries),
   entries,

@@ -2,7 +2,13 @@ import { createHash } from 'crypto';
 import { needsHuman } from './constants';
 import { compareText, projectDirInRepo, toRepoPath } from './paths';
 import { countByStatus } from './summary';
-import type { Manifest, ManifestEntry, ManifestStatus } from './types';
+import { effectiveTarget } from './target';
+import type {
+  Manifest,
+  ManifestEntry,
+  ManifestStatus,
+  ManifestTarget,
+} from './types';
 
 export type ManifestSource = {
   manifest: Manifest;
@@ -17,11 +23,18 @@ export type RepoPaths = {
 };
 
 export type MergedEntry<S extends ManifestSource = ManifestSource> = {
-  /** What identifies a baseline across manifests: name, test file, platform, renderer. */
+  /**
+   * What identifies a baseline across manifests: name, test file, the
+   * target's OS and browser, renderer, variant.
+   */
   key: string;
   /** Short, URL-safe form of `key`. */
   keyHash: string;
   entry: ManifestEntry;
+  /**
+   * What the entry is a picture of: its own `target` over its manifest's.
+   */
+  target?: ManifestTarget;
   source: S;
   runAttempt: number;
   /** Repository-relative POSIX paths, `null` when unknown or unsafe. */
@@ -52,7 +65,7 @@ export type MergeOptions = {
 };
 
 /**
- * `platform` is where the test ran; `renderer` is where the pixels came from.
+ * `host` is where the test ran; `renderer` is where the pixels came from.
  * A native renderer is the test browser itself and adds nothing; any other
  * renderer (a pinned Docker image, a hosted renderer) is part of the identity
  * of a baseline, so one capture rendered in several browsers stays apart.
@@ -65,33 +78,53 @@ export const rendererLabel = (entry: ManifestEntry) => {
     .join(' ');
 };
 
-export const entryKey = (entry: ManifestEntry) =>
-  [
+/**
+ * The identity of an entry's baseline. `run` is the manifest the entry is
+ * from, whose `target` is the default for the entry's.
+ */
+export const entryKey = (
+  entry: ManifestEntry,
+  run?: Pick<Manifest, 'target'>,
+) => {
+  const target = effectiveTarget(entry, run);
+  return [
     entry.name,
-    entry.test.filePath,
-    entry.platform?.osPlatform ?? '',
-    entry.platform?.browser?.name ?? '',
+    entry.test?.filePath ?? '',
+    target?.os?.name ?? '',
+    target?.browser?.name ?? '',
     rendererLabel(entry),
     entry.variant ?? '',
   ].join('\u0000');
+};
 
 export const keyHash = (key: string) =>
   createHash('sha1').update(key).digest('hex').slice(0, 12);
 
-/** `linux / chrome`, `linux / chrome (docker chromium)`, or `''` when the entry has no platform. */
-export const platformLabel = (entry: ManifestEntry) => {
-  const os = entry.platform?.osPlatform;
-  const browser = entry.platform?.browser?.name;
-  const platform = [os, browser, entry.variant].filter(Boolean).join(' / ');
+/**
+ * What tells an entry from others of its name, for people: `linux / chrome`,
+ * `linux / chrome (docker chromium)`, or `''` when nothing is known. `run` is
+ * the manifest the entry is from.
+ */
+export const targetLabel = (
+  entry: ManifestEntry,
+  run?: Pick<Manifest, 'target'>,
+) => {
+  const target = effectiveTarget(entry, run);
+  const label = [target?.os?.name, target?.browser?.name, entry.variant]
+    .filter(Boolean)
+    .join(' / ');
   const renderer = rendererLabel(entry);
-  if (!renderer) return platform;
-  return platform ? `${platform} (${renderer})` : renderer;
+  if (!renderer) return label;
+  return label ? `${label} (${renderer})` : renderer;
 };
 
+const labelOf = (merged: MergedEntry) =>
+  targetLabel(merged.entry, merged.source.manifest);
+
 const compareMerged = (a: MergedEntry, b: MergedEntry) =>
-  compareText(a.entry.test.filePath, b.entry.test.filePath) ||
+  compareText(a.entry.test?.filePath ?? '', b.entry.test?.filePath ?? '') ||
   compareText(a.entry.name, b.entry.name) ||
-  compareText(platformLabel(a.entry), platformLabel(b.entry));
+  compareText(labelOf(a), labelOf(b));
 
 /** Whether two reports of one screenshot say the same thing (status and files), ignoring when they were recorded. */
 const sameOutcome = (a: ManifestEntry, b: ManifestEntry) =>
@@ -104,7 +137,7 @@ const sameOutcome = (a: ManifestEntry, b: ManifestEntry) =>
 /**
  * Concatenates the entries of every manifest of a run (several machines,
  * e2e + component, one file per worker, re-run attempts) into one list keyed
- * by screenshot name, test file, platform and renderer. A later CI attempt
+ * by screenshot name, test file, target and renderer. A later CI attempt
  * wins over an earlier one; within one attempt the later source wins.
  */
 export const mergeManifests = <S extends ManifestSource>(
@@ -166,7 +199,7 @@ export const mergeManifests = <S extends ManifestSource>(
     }
 
     for (const entry of manifest.entries) {
-      const key = entryKey(entry);
+      const key = entryKey(entry, manifest);
       const repoPaths: RepoPaths = {
         baseline: toRepoPath(projectDir, entry.images.baseline.path),
         actual: toRepoPath(projectDir, entry.images.actual.path),
@@ -186,6 +219,7 @@ export const mergeManifests = <S extends ManifestSource>(
         key,
         keyHash: keyHash(key),
         entry,
+        target: effectiveTarget(entry, manifest),
         source,
         runAttempt,
         repoPaths,
@@ -201,7 +235,7 @@ export const mergeManifests = <S extends ManifestSource>(
         !sameOutcome(existing.entry, entry)
       ) {
         warnings.push(
-          `${where}: \`${entry.name}\` (${platformLabel(entry) || 'no platform'}) was also reported by ${whereByKey.get(key)} with a different result; keeping the one from ${where}. Give entries that are not the same baseline a distinct \`variant\`.`,
+          `${where}: \`${entry.name}\` (${targetLabel(entry, manifest) || 'no target'}) was also reported by ${whereByKey.get(key)} with a different result; keeping the one from ${where}. Give entries that are not the same baseline a distinct \`variant\`.`,
         );
       }
       if (!existing || existing.runAttempt <= runAttempt) {
@@ -215,7 +249,7 @@ export const mergeManifests = <S extends ManifestSource>(
   const counts = countByStatus(entries.map((e) => e.entry));
   const humans = entries.filter((e) => needsHuman(e.entry.status));
 
-  // two platforms writing the same baseline file cannot both be approved
+  // two targets writing the same baseline file cannot both be approved
   const byBaseline = new Map<string, MergedEntry<S>[]>();
   for (const e of humans) {
     if (!e.repoPaths.baseline) continue;
@@ -239,7 +273,7 @@ export type EntrySelection =
 /**
  * Entries chosen for an action: every entry that needs a human (`'all'`), by
  * key hash (a button per entry), or by name as shown to people (`name` or
- * `name (platform label)`).
+ * `name (target label)`).
  */
 export const selectEntries = <S extends ManifestSource>(
   run: MergedRun<S>,
@@ -260,8 +294,7 @@ export const selectEntries = <S extends ManifestSource>(
   for (const name of selection.names) {
     const matches = run.entries.filter(
       (e) =>
-        e.entry.name === name ||
-        `${e.entry.name} (${platformLabel(e.entry)})` === name,
+        e.entry.name === name || `${e.entry.name} (${labelOf(e)})` === name,
     );
     if (matches.length === 0) unknown.push(name);
     entries.push(...matches);

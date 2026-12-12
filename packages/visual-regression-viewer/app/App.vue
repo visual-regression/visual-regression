@@ -80,8 +80,8 @@ const badge = (entry: ViewerEntry) => badges[entry.status] ?? entry.status;
       >
       <span class="text-vrv-muted">
         from {{ data.manifests }} manifest{{ data.manifests === 1 ? '' : 's' }},
-        {{ data.tool.name }} {{ data.tool.version ?? '' }} on
-        {{ data.runner.name }}
+        {{ data.tool.name }} {{ data.tool.version ?? ''
+        }}<template v-if="data.runner"> on {{ data.runner.name }}</template>
       </span>
     </header>
 
@@ -125,13 +125,11 @@ const badge = (entry: ViewerEntry) => badges[entry.status] ?? entry.status;
               <span class="block truncate font-medium">{{ entry.name }}</span>
               <span class="block truncate text-xs text-vrv-muted">
                 {{
-                  entry.test.filePath ||
-                  entry.test.titlePath.join(' › ') ||
+                  entry.test?.filePath ||
+                  entry.test?.titlePath.join(' › ') ||
                   entry.source
                 }}
-                <template v-if="entry.platform">
-                  · {{ entry.platform }}</template
-                >
+                <template v-if="entry.target"> · {{ entry.target }}</template>
               </span>
             </span>
           </button>
@@ -156,25 +154,30 @@ const badge = (entry: ViewerEntry) => badges[entry.status] ?? entry.status;
                 current.comparison.colorMetric
               }})
             </template>
+            <template v-if="current.comparison.engine">
+              · {{ current.comparison.engine.name }}
+              {{ current.comparison.engine.version ?? '' }}</template
+            >
             <template v-if="current.viewport">
               · {{ current.viewport.width }}×{{
                 current.viewport.height
               }}</template
             >
-            <template v-if="current.platform">
-              · {{ current.platform }}</template
-            >
+            <template v-if="current.target"> · {{ current.target }}</template>
           </span>
         </div>
         <p
-          v-if="current.test.titlePath.length || current.test.filePath"
+          v-if="
+            current.test &&
+            (current.test.titlePath.length || current.test.filePath)
+          "
           class="text-sm text-vrv-muted"
         >
           {{ current.test.titlePath.join(' › ') }}
           <code v-if="current.test.filePath" class="break-all font-vrv-mono">{{
             current.test.filePath
           }}</code>
-          <template v-if="current.test.retry > 0">
+          <template v-if="current.test.retry">
             · attempt {{ current.test.retry + 1 }}</template
           >
         </p>

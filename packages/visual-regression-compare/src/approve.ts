@@ -89,7 +89,7 @@ export const approve = ({
   const picked = selectEntries(run, names ? { names } : 'all');
   const explicit = names !== undefined;
   const chosen = testFile
-    ? picked.entries.filter((m) => m.entry.test.filePath === testFile)
+    ? picked.entries.filter((m) => m.entry.test?.filePath === testFile)
     : picked.entries;
 
   const result: ApproveResult = {

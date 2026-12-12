@@ -3,18 +3,19 @@
  * screenshot comparison made during a test run, meant for the tooling that
  * runs after the tests (PR comment bots, review dashboards, approval tools).
  *
- * The shape is runner-agnostic. Everything specific to the test runner lives
- * in `Manifest.runner`; entries use the same vocabulary whatever wrote them.
- * Per-entry data is self-sufficient for approving a screenshot (paths) and for
- * telling entries of different machines apart (`platform`, `viewport`) once
- * the `entries` arrays of several manifests get merged. Run-level data locates
- * the run (`ci`) and describes how to reproduce it (`runner`, `platform`,
- * `options`).
+ * The shape is runner-agnostic: a field is required only when every producer
+ * can know it, and whatever is the configuration of one tool lives under that
+ * tool's own key (`tool.config`, `comparison.options`, an `extra`
+ * namespace). Per-entry data is enough to approve a screenshot (paths) and,
+ * with the run's `target`, to tell entries of different machines apart once
+ * the `entries` arrays of several manifests get merged. Run-level data
+ * locates the run (`ci`) and says where it ran and what it captured
+ * (`host`, `runner`, `target`).
  *
  * Where a field has a CTRF (ctrf.io) equivalent it carries CTRF's name
  * (`reportFormat`, `specVersion`, `tool`, `summary`, `ci.commit`,
- * `ci.buildId`, `platform.osPlatform`, `extra`, attachments), so a manifest
- * converts to and from a CTRF report without renaming; see `convert/ctrf.ts`.
+ * `ci.buildId`, `extra`, attachments), so a manifest converts to and from a
+ * CTRF report without renaming; see `convert/ctrf.ts`.
  *
  * The normative description of the format is `schema.json` next to this file;
  * these types mirror it. Consumers must ignore keys they do not know.
@@ -25,17 +26,25 @@ export type ManifestStatus =
 
 /**
  * Open metadata keyed by namespace (CTRF's `extra`); consumers ignore
- * namespaces they do not know. Conventional namespaces: `design` (`tool`,
+ * namespaces they do not know. A tool keeps what only it understands under a
+ * namespace named after itself. Conventional namespaces: `design` (`tool`,
  * `file`, `node`, `version` of a design software source) and `storybook`
  * (`args`, `globals`). `visualRegression` is reserved for the CTRF converters.
  * Not part of baseline identity.
  */
 export type ManifestExtra = Record<string, Record<string, unknown>>;
 
-/** What wrote the manifest; same shape as CTRF's `tool`. */
+/**
+ * What wrote the manifest; `name`, `version` and `extra` have the shape of
+ * CTRF's `tool`.
+ */
 export type ManifestTool = {
   name: string;
   version?: string;
+  /**
+   * The configuration the writer ran with, in its own vocabulary.
+   */
+  config?: Record<string, unknown>;
   extra?: ManifestExtra;
 };
 
@@ -86,37 +95,14 @@ export type ManifestBrowser = {
 };
 
 /**
- * The machine that ran the tests (the host), which is not necessarily the
- * device under test (see `ManifestEntry.target`). Named like CTRF's
- * `environment`: `osPlatform` is an open string (Node-based writers use
- * `process.platform` names: `linux`, `darwin`, `win32`), `osRelease` the
- * kernel release, `osVersion` the human-readable OS version.
+ * The machine that ran the tests, which is not necessarily what was captured
+ * (see `ManifestTarget`). `os.name` takes the values Node's
+ * `process.platform` gives (`linux`, `darwin`, `win32`, ...), `os.version`
+ * is the human-readable OS version and `os.release` the kernel release.
  */
-export type ManifestPlatform = {
-  osPlatform: string;
-  arch: string;
-  osRelease?: string;
-  osVersion?: string;
-};
-
-/**
- * The comparison options an entry was made with, exactly as configured
- * (`imagesPath` keeps its `{spec_path}`-style tokens unexpanded). Tool
- * vocabulary, not runner vocabulary: every writer uses the same keys.
- */
-export type ManifestEntryOptions = {
-  imagesPath: string;
-  title?: string;
-  /** Largest share of differing pixels the comparison accepts, 0..1. */
-  maxDiffRatio: number;
-  diffConfig: Record<string, unknown>;
-  createMissingImages: boolean;
-  updateImages: boolean | 'failures-only';
-  /** Browser runners only. */
-  forceDeviceScaleFactor?: boolean;
-  matchAgainstPath?: string;
-  /** Capture options in the runner's vocabulary; only JSON-serializable keys, callbacks are dropped. */
-  screenshotConfig?: Record<string, unknown>;
+export type ManifestHost = {
+  os: { name: string; version?: string; release?: string };
+  arch?: string;
 };
 
 /**
@@ -131,9 +117,9 @@ export type ManifestRendererBackend =
   'native' | 'docker' | 'cloud' | (string & {});
 
 /**
- * Where the pixels of a screenshot came from, as opposed to `platform`, which
+ * Where the pixels of a screenshot came from, as opposed to `host`, which
  * is where the test ran. Under `native` (a screenshot taken by the test
- * runner's own browser) `browser` repeats `platform.browser.name`; non-browser
+ * runner's own browser) `browser` repeats `target.browser.name`; non-browser
  * producers describe their renderer with `name` (an app, a device) instead. A Docker
  * or cloud renderer additionally reports its own version and image digest,
  * which together identify the renderer that produced a baseline.
@@ -161,55 +147,71 @@ export type ManifestHashes = {
   diff?: string;
 };
 
-export type ManifestEntryPlatform = {
-  osPlatform: string;
-  osRelease?: string;
-  osVersion?: string;
-  arch?: string;
-  /** Absent for non-browser targets (desktop and mobile applications). */
-  browser?: ManifestBrowser;
-};
-
 /**
- * What was captured, for tools that are not a browser: an application on a
- * desktop, a mobile device, an emulator or a remote device farm. Every key is
- * optional; writers may add their own.
+ * What was captured: a page in a browser, an application on a desktop, a
+ * mobile device, an emulator or a remote device farm. Every key is optional.
+ * The run states it once (`Manifest.target`) and an entry only what differs
+ * (`ManifestEntry.target`); `effectiveTarget` merges the two.
  */
 export type ManifestTarget = {
-  /** Known values: `browser`, `desktop`, `mobile`, `embedded`. */
+  /**
+   * Known values: `browser`, `desktop`, `mobile`, `embedded`.
+   */
   kind?: string;
-  os?: string;
-  osVersion?: string;
+  /**
+   * Operating system the captured thing ran on, e.g. `linux`, `android`, `ios`.
+   */
+  os?: { name?: string; version?: string };
   arch?: string;
-  device?: { model?: string; id?: string; formFactor?: string };
-  display?: {
-    width?: number;
-    height?: number;
-    /** Device pixels per logical pixel. */
-    density?: number;
+  /**
+   * Absent for desktop and mobile applications.
+   */
+  browser?: ManifestBrowser;
+  /**
+   * In CSS pixels; `density` is the device pixel ratio.
+   */
+  viewport?: { width?: number; height?: number; density?: number };
+  device?: {
+    model?: string;
+    id?: string;
+    formFactor?: string;
     orientation?: string;
+    /**
+     * `true` for an emulator, a simulator or an emulated device profile.
+     */
+    emulated?: boolean;
   };
   locale?: string;
   theme?: string;
   app?: { id?: string; version?: string; build?: string };
-  /** Automation driver, e.g. `appium`, `xcuitest`, `espresso`, `maestro`. */
+  /**
+   * Automation driver, e.g. `appium`, `xcuitest`, `espresso`, `maestro`.
+   */
   driver?: string;
-  emulated?: boolean;
   [targetSpecific: string]: unknown;
 };
 
-export type ManifestViewport = { width: number; height: number };
+/**
+ * The diff engine that produced a `diffRatio`, e.g. pixelmatch 8.0.0.
+ */
+export type ManifestEngine = { name: string; version?: string };
 
 export type ManifestEntry = {
   /** Screenshot name, equal to the baseline file stem. Unique within a run. */
   name: string;
-  test: {
+  /**
+   * The test the comparison was made in; absent when there is none or the
+   * writer cannot tell which.
+   */
+  test?: {
     /** Test file path relative to `Manifest.projectRoot` with `/` separators. */
     filePath: string;
     /** Describe blocks and test title, outermost first. */
     titlePath: string[];
-    /** Attempt index of the test, `0` for the first attempt. */
-    retry: number;
+    /**
+     * Attempt index of the test, `0` for the first attempt; absent when unknown.
+     */
+    retry?: number;
   };
   status: ManifestStatus;
   comparison: {
@@ -225,6 +227,14 @@ export type ManifestEntry = {
     colorThreshold?: number;
     /** Required with `colorThreshold`: the color distance `colorThreshold` is measured in. */
     colorMetric?: ManifestColorMetric;
+    /**
+     * What produced `diffRatio`; absent when the writer does not know it for certain.
+     */
+    engine?: ManifestEngine;
+    /**
+     * The settings the engine ran with, in the engine's own vocabulary.
+     */
+    options?: Record<string, unknown>;
   };
   images: {
     baseline: ManifestImage & { path: string };
@@ -239,34 +249,29 @@ export type ManifestEntry = {
   recordedAt: string;
   /** Capture plus comparison time in milliseconds, when measured. */
   duration?: number;
-  /** Where this particular screenshot was taken; kept per entry because manifests of several machines get merged. */
-  platform?: ManifestEntryPlatform;
+  /**
+   * What this screenshot is a picture of, where it differs from
+   * `Manifest.target`; a top-level key given here replaces the run's.
+   */
   target?: ManifestTarget;
   /**
    * Producer-chosen id that tells entries of the same screenshot name apart
    * (device, OS version, density, locale, theme, project...). Part of the
    * baseline identity when merging; absent, identity falls back to
-   * `platform.osPlatform` + `platform.browser.name` + renderer.
+   * `target.os.name` + `target.browser.name` + renderer.
    */
   variant?: string;
   subject?: ManifestSubject;
   extra?: ManifestExtra;
-  viewport?: ManifestViewport;
-  /** Absent on entries created without a preceding comparison (e.g. by a review UI). */
-  options?: ManifestEntryOptions;
   /** Where the pixels came from; absent only on entries created without a preceding comparison. */
   renderer?: ManifestRenderer;
   /** Hashes of the files listed in `images`; a key is present only when the file exists. */
   hashes?: ManifestHashes;
-  /** Human-readable summary, informational only. */
-  message: string;
-};
-
-/** Where the images and snapshots of a run were uploaded to, when an upload service was used. */
-export type ManifestUpload = {
-  buildId: string;
-  url: string;
-  level: 'images' | 'images+snapshot';
+  /**
+   * Human-readable summary, informational only; absent when the writer has
+   * nothing to say.
+   */
+  message?: string;
 };
 
 /**
@@ -309,36 +314,26 @@ export type ManifestCi = {
   workspace?: string;
 };
 
-/** What ran the tests. Only `name` is required; the rest is runner vocabulary. */
+/**
+ * What ran the tests. Only `name` is required; whatever else a runner has to
+ * say goes under `extra`.
+ */
 export type ManifestRunner = {
   name: string;
   version?: string;
-  /** Cypress: `e2e` or `component`. */
-  testingType?: string;
-  /** `run` for a headless CLI run, `open` for an interactive app. */
-  mode?: 'run' | 'open';
-  /** Config file path relative to `Manifest.projectRoot` with `/` separators. */
-  configFile?: string;
-  browser?: ManifestBrowser;
+  baseUrl?: string | null;
   /** Test files of the run relative to `Manifest.projectRoot`, when known up front. */
   specs?: string[];
-  specPattern?: string | string[];
-  baseUrl?: string | null;
-  viewport?: ManifestViewport;
-  retries?: unknown;
-  /** Hosted runner dashboard details (Cypress Cloud, Currents), when recording. */
-  cloud?: {
-    runUrl?: string;
-    group?: string;
-    tag?: string;
-    parallel?: boolean;
-  };
-  [runnerSpecific: string]: unknown;
+  /** Config file path relative to `Manifest.projectRoot` with `/` separators. */
+  configFile?: string;
+  extra?: ManifestExtra;
 };
 
 export type Manifest = {
   reportFormat: 'visual-regression-manifest';
-  /** Semver of the format; the major is bumped on breaking changes only. */
+  /**
+   * Semver of the format; every change of the shape bumps it.
+   */
   specVersion: string;
   /** ISO 8601, when the run started. */
   createdAt: string;
@@ -346,15 +341,21 @@ export type Manifest = {
   updatedAt: string;
   /** Absolute path all relative paths in the manifest resolve against. */
   projectRoot: string;
-  platform: ManifestPlatform;
+  /**
+   * The machine that ran the tests.
+   */
+  host: ManifestHost;
   ci: ManifestCi | null;
   /** What wrote the manifest. */
   tool: ManifestTool;
-  /** Global tool options as configured, in the writer's vocabulary. */
-  options: Record<string, unknown>;
-  runner: ManifestRunner;
-  /** Reserved for upload services; never written by the test-runner integrations today. */
-  upload?: ManifestUpload;
+  /**
+   * What ran the tests; absent when no test runner was involved.
+   */
+  runner?: ManifestRunner;
+  /**
+   * What the screenshots are pictures of: the default for every entry.
+   */
+  target?: ManifestTarget;
   summary: ManifestSummary;
   entries: ManifestEntry[];
   extra?: ManifestExtra;

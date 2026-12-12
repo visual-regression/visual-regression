@@ -34,23 +34,6 @@ const compareMeta = (measurement: Measurement, decision: Decision) => {
   };
 };
 
-/** The options block an entry records when the runner states none of its own. */
-const defaultOptions = ({
-  settings: { limits, engineOptions, update, onMissingBaseline },
-  engine,
-  imagesDir,
-}: {
-  settings: Settings;
-  engine: DiffEngine;
-  imagesDir: string;
-}): NonNullable<ManifestEntryInput['options']> => ({
-  imagesPath: `${imagesDir || '.'}/{name}.png`,
-  maxDiffRatio: limits.maxDiffRatio ?? 0,
-  diffConfig: { engine: engine.name, ...engineOptions },
-  createMissingImages: onMissingBaseline === 'create',
-  updateImages: update === 'failures-only' ? 'failures-only' : update === 'all',
-});
-
 /** The manifest entry of one comparison. */
 export const entryInput = ({
   input,
@@ -63,7 +46,6 @@ export const entryInput = ({
   baselineWritten,
   duration,
   files,
-  imagesDir,
   defaults,
 }: {
   input: CompareInput;
@@ -77,10 +59,8 @@ export const entryInput = ({
   duration: number;
   /** Absolute paths of the three files. */
   files: { baseline: string; actual: string; diff: string };
-  /** The directory of the baselines, relative to the project root. */
-  imagesDir: string;
   /** What the comparer records on entries that do not state their own. */
-  defaults: Pick<CompareInput, 'platform' | 'variant'>;
+  defaults: Pick<CompareInput, 'variant'>;
 }): ManifestEntryInput => {
   const sized =
     measurement.kind === 'compared' || measurement.kind === 'size-mismatch'
@@ -104,25 +84,26 @@ export const entryInput = ({
     maxDiffRatio: limit ?? settings.limits.maxDiffRatio ?? 0,
     colorThreshold: engine.colorThreshold,
     colorMetric: engine.colorMetric,
+    engine: { name: engine.name, version: engine.version },
+    engineOptions:
+      Object.keys(settings.engineOptions).length > 0
+        ? settings.engineOptions
+        : undefined,
     baselineWritten,
     message: decision.message,
     baselineSize: sized?.baselineSize,
     // a screenshot that was not decoded (no baseline, or replaced as it is) still has its size in the header
     actualSize: sized?.actualSize ?? pngSize(input.actual),
-    platform: input.platform ?? defaults.platform,
-    viewport: input.viewport,
+    target: input.target,
     variant: input.variant ?? defaults.variant,
     extra: {
       ...input.extra,
       visualRegressionCompare: {
-        engine: engine.name,
         ...compareMeta(measurement, decision),
         ...decision.extra,
       },
     },
     ...input.entry,
-    options:
-      input.entry?.options ?? defaultOptions({ settings, engine, imagesDir }),
     duration: input.duration ?? duration,
   };
 };

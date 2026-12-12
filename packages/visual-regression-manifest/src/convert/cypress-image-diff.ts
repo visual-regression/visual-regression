@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { ManifestBuilder, type ManifestHeaderInput } from '../builder';
+import {
+  detectHost,
+  ManifestBuilder,
+  type ManifestHeaderInput,
+} from '../builder';
 import { resolveInProject } from '../paths';
 import { readPngSize } from '../png';
 import type { Manifest, ManifestRunner, ManifestStatus } from '../types';
@@ -105,23 +109,32 @@ export const fromCypressImageDiff = (
       'Not a cypress-image-diff-js JSON report: expected an object with a `suites` array',
     );
   }
-  const builder = new ManifestBuilder({
-    createdAt: report.startedAt,
-    ...header,
-    runner: runner ?? {
-      name: 'cypress',
-      ...(report.cypressVersion && { version: report.cypressVersion }),
-    },
-  });
-  const projectRoot = builder.projectRoot;
-  const base = resolveInProject(projectRoot, reportDir ?? projectRoot);
-  const defaultDir = resolveInProject(projectRoot, screenshotsDir);
   const browser = report.browserName
     ? {
         name: report.browserName,
         ...(report.browserVersion && { version: report.browserVersion }),
       }
     : undefined;
+  const host = header.host ?? detectHost();
+  const builder = new ManifestBuilder({
+    createdAt: report.startedAt,
+    ...header,
+    host,
+    runner: runner ?? {
+      name: 'cypress',
+      ...(report.cypressVersion && { version: report.cypressVersion }),
+    },
+    // the report names one browser for the run; Cypress drives it on the
+    // machine the tests run on, which is taken to be this one
+    target: browser && {
+      os: { name: host.os.name },
+      browser,
+      ...header.target,
+    },
+  });
+  const projectRoot = builder.projectRoot;
+  const base = resolveInProject(projectRoot, reportDir ?? projectRoot);
+  const defaultDir = resolveInProject(projectRoot, screenshotsDir);
 
   for (const suite of report.suites) {
     if (!Array.isArray(suite?.tests)) continue;
@@ -170,13 +183,10 @@ export const fromCypressImageDiff = (
             : status === 'failed'
               ? `Image difference ${test.percentage} greater than threshold ${test.failureThreshold}`
               : undefined,
+        // the plugin compares with pixelmatch and nothing else
+        engine: { name: 'pixelmatch' },
         baselineSize: readPngSize(baseline),
         actualSize: readPngSize(actual),
-        // the report names the browser; the host is where the converter runs
-        platform: browser && {
-          osPlatform: builder.header.platform.osPlatform,
-          browser,
-        },
         extra: {
           cypressImageDiff: {
             ...(test.percentage !== undefined && {

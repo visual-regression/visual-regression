@@ -58,8 +58,8 @@ const isoFromNanos = (ns: number | undefined) =>
 /**
  * Converts Roborazzi's results summary (written by `compareRoborazzi*` and
  * `recordRoborazzi*`) into a manifest. Roborazzi renders Android UI under
- * Robolectric on the JVM, so entries carry an emulated Android target and a
- * `robolectric` renderer; its `_compare` composite is the entry's diff image.
+ * Robolectric on the JVM, so the run carries an emulated Android target and
+ * its entries a `robolectric` renderer; its `_compare` composite is the entry's diff image.
  */
 export const fromRoborazziResults = (
   results: RoborazziResults,
@@ -73,6 +73,12 @@ export const fromRoborazziResults = (
   const builder = new ManifestBuilder({
     ...header,
     runner: runner ?? { name: 'roborazzi' },
+    target: {
+      kind: 'mobile',
+      os: { name: 'android' },
+      device: { emulated: true },
+      ...header.target,
+    },
   });
   for (const result of results.results) {
     const golden = result.golden_file_path;
@@ -95,7 +101,6 @@ export const fromRoborazziResults = (
       actualSize: result.actual_file_path
         ? readPngSize(result.actual_file_path)
         : undefined,
-      target: { kind: 'mobile', os: 'android', emulated: true },
       renderer: { backend: 'emulator', name: 'robolectric' },
       extra: result.context_data && { roborazzi: result.context_data },
     });

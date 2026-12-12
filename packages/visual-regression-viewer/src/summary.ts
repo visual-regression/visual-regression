@@ -12,7 +12,7 @@ const escape = (text: string) =>
 const percent = (ratio: number) => `${Number((ratio * 100).toFixed(2))}%`;
 
 const row = (entry: ViewerEntry) =>
-  `| ${escape(entry.name)} | ${entry.status} | ${escape(entry.test.filePath || '-')} | ${
+  `| ${escape(entry.name)} | ${entry.status} | ${escape(entry.test?.filePath || '-')} | ${
     entry.status === 'failed' ? percent(entry.comparison.diffRatio) : '-'
   } |`;
 

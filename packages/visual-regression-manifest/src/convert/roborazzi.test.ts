@@ -160,9 +160,13 @@ describe('fromRoborazziResults', () => {
         '2023-11-14T22:13:20.000Z',
       ],
     ]);
+    expect(manifest.target).toEqual({
+      kind: 'mobile',
+      os: { name: 'android' },
+      device: { emulated: true },
+    });
     expect(manifest.entries[0]).toMatchObject({
       comparison: { maxDiffRatio: 0.01 },
-      target: { kind: 'mobile', os: 'android', emulated: true },
       renderer: { backend: 'emulator', name: 'robolectric' },
       extra: { roborazzi: { 'roborazzi.test.name': 'home' } },
       images: {

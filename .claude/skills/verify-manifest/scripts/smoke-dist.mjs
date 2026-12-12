@@ -62,6 +62,51 @@ check('reader: rejects a broken manifest with issues', () => {
     (e) => e instanceof esm.ManifestParseError && e.issues.length > 0,
   );
 });
+check(
+  'reader: refuses another format version with one issue naming both',
+  () => {
+    // the shape of `1.0.0-beta.1`, which would fail on many fields if it were validated
+    const old = {
+      reportFormat: 'visual-regression-manifest',
+      specVersion: '1.0.0-beta.1',
+      platform: { osPlatform: 'linux', arch: 'x64' },
+      options: {},
+      entries: [],
+    };
+    const issues = esm.validateManifest(old);
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].path, 'specVersion');
+    assert.match(issues[0].message, /1\.0\.0-beta\.1/);
+    assert.ok(issues[0].message.includes(esm.MANIFEST_SPEC_VERSION));
+    assert.throws(
+      () =>
+        esm.parseManifest({ ...found[0].manifest, specVersion: '2.0.0' }, 'x'),
+      /2\.0\.0/,
+    );
+  },
+);
+check(
+  'target: an entry takes the run target and replaces what it states',
+  () => {
+    const m = found[0].manifest;
+    const own = m.entries.find((e) => e.target);
+    const plain = m.entries.find((e) => !e.target);
+    assert.ok(
+      own && plain,
+      'the sample needs an entry with and one without a target',
+    );
+    assert.deepEqual(esm.effectiveTarget(plain, m), m.target);
+    assert.deepEqual(esm.effectiveTarget(own, m), {
+      ...m.target,
+      ...own.target,
+    });
+    assert.notDeepEqual(
+      esm.effectiveTarget(own, m).viewport,
+      m.target.viewport,
+    );
+    assert.equal(plain.comparison.engine.name, 'pixelmatch');
+  },
+);
 check('merge: a later attempt wins, counts and needsHuman agree', () => {
   const m = found[0].manifest;
   const later = structuredClone(m);

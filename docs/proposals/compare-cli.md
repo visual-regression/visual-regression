@@ -64,7 +64,7 @@ visual-regression-compare [compare] <actual-dir> --baseline <dir> [--diff <dir>]
   --match <template>                e.g. "{dir}{name}-ref.png" when actual and baseline names differ ({dir}, {name}, {path})
   --layout manifest                 (pixsame, playwright: later; other layouts through a plugin)
   --manifest <path>                 default: <actual-dir>/visual-regression-manifest.compare.json
-  --runner <name> --variant <id> --platform <os>/<browser>  metadata recorded on every entry
+  --runner <name> --target <os>[/<browser>] --variant <id>   what ran the tests, what the screenshots show, the entries' variant
   --report console,ctrf[:<path>],github-summary[:<path>]     default: console   (viewer: later)
   --concurrency <n>                 default: cpu count, for decode and compare only (see Concurrency)
   --config <file>                   visual-regression.config.{ts,mjs,json}, auto-detected
@@ -129,11 +129,10 @@ const entry = await comparer.compareImage({
   name: 'home page renders',
   actual: pngBuffer,
   test: { filePath: 'e2e/home.spec.ts', titlePath: ['home page', 'renders'] },
-  platform: {
-    osPlatform: process.platform,
+  target: {
     browser: { name: 'chromium', version: '130' },
+    viewport: { width: 1280, height: 720 },
   },
-  viewport: { width: 1280, height: 720 },
 });
 // entry.status, entry.comparison.diffRatio, entry.images.*.path, exactly the manifest entry
 
@@ -148,7 +147,8 @@ The shipped types (`src/types.ts` in the package) are the reference; the shapes 
 
 ```ts
 interface DiffEngine {
-  name: string; // recorded as `extra.visualRegressionCompare.engine`
+  name: string; // recorded as `comparison.engine.name`
+  version?: string; // recorded as `comparison.engine.version`, when known for certain
   colorMetric: 'yiq' | 'resemble' | 'deltaE' | string; // the manifest's `comparison.colorMetric`
   colorThreshold?: number; // the per-pixel tolerance used
   compare(

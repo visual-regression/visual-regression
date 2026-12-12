@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import pixelmatch from 'pixelmatch';
 import type { DiffEngine, EngineOptions } from '../types';
 
@@ -8,11 +9,28 @@ export type PixelmatchOptions = {
   includeAA?: boolean;
 };
 
+// the version that is installed, which the range in this package's dependencies does not say
+const installedVersion = (): string | undefined => {
+  try {
+    const require = createRequire(import.meta.url);
+    const { version } = require('pixelmatch/package.json') as {
+      version?: unknown;
+    };
+    return typeof version === 'string' ? version : undefined;
+  } catch {
+    // not readable (a bundle, a locked-down resolver): the entry then names no version
+    return undefined;
+  }
+};
+
+let version: { value: string | undefined } | undefined;
+
 export const pixelmatchEngine = ({
   threshold = 0.1,
   includeAA = false,
 }: PixelmatchOptions = {}): DiffEngine => ({
   name: 'pixelmatch',
+  version: (version ??= { value: installedVersion() }).value,
   colorMetric: 'yiq',
   colorThreshold: threshold,
   compare(baseline, actual) {

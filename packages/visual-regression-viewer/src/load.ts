@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import {
   mergeManifests,
-  platformLabel,
+  targetLabel,
   readManifestFile,
   readManifestFiles,
   resolveInProject,
@@ -154,16 +154,20 @@ export const loadRun = (dir: string, title: string): LoadedRun => {
 
   const needsHuman = new Set(run.needsHuman.map((e) => e.keyHash));
   const entries: ViewerEntry[] = run.entries.map(
-    ({ keyHash, entry, source }) => {
+    ({ keyHash, entry, source, target }) => {
       const { comparison, images } = entry;
+      const { width, height } = target?.viewport ?? {};
       return {
         id: keyHash,
         name: entry.name,
         status: entry.status,
         needsHuman: needsHuman.has(keyHash),
         test: entry.test,
-        platform: platformLabel(entry),
-        viewport: entry.viewport,
+        target: targetLabel(entry, source.manifest),
+        viewport:
+          width !== undefined && height !== undefined
+            ? { width, height }
+            : undefined,
         message: entry.message,
         source: source.label ?? '',
         comparison: {
@@ -171,6 +175,7 @@ export const loadRun = (dir: string, title: string): LoadedRun => {
           maxDiffRatio: comparison.maxDiffRatio,
           colorThreshold: comparison.colorThreshold,
           colorMetric: comparison.colorMetric,
+          engine: comparison.engine,
         },
         images: {
           baseline: image(source.file, images.baseline.path),

@@ -105,8 +105,11 @@ export const toJUnit = (
     return projectDir === null ? relative : toRepoPath(projectDir, relative);
   };
 
+  // entries without a test file are grouped under what produced them
+  const fallbackName = manifest.runner?.name ?? manifest.tool.name;
   const testCase = (entry: ManifestEntry) => {
     const { comparison, images } = entry;
+    const filePath = entry.test?.filePath ?? '';
     const properties: [string, string | number | undefined][] = [
       ['visualRegression.status', entry.status],
       ['visualRegression.diffRatio', comparison.diffRatio],
@@ -125,11 +128,11 @@ export const toJUnit = (
     const message = failed ? failureMessage(entry) : '';
     return [
       `    <testcase${attributes({
-        name: `${[...entry.test.titlePath, entry.name].join(' > ')}${
+        name: `${[...(entry.test?.titlePath ?? []), entry.name].join(' > ')}${
           entry.variant ? ` [${entry.variant}]` : ''
         }`,
-        classname: entry.test.filePath || manifest.runner.name,
-        file: entry.test.filePath || undefined,
+        classname: filePath || fallbackName,
+        file: filePath || undefined,
         time: seconds(entry.duration),
       })}>`,
       '      <properties>',
@@ -154,7 +157,7 @@ export const toJUnit = (
 
   const byFile = new Map<string, ManifestEntry[]>();
   for (const entry of manifest.entries) {
-    const file = entry.test.filePath;
+    const file = entry.test?.filePath ?? '';
     byFile.set(file, [...(byFile.get(file) ?? []), entry]);
   }
   const counts = (entries: ManifestEntry[]) => ({
@@ -181,7 +184,7 @@ export const toJUnit = (
     })}>`,
     ...[...byFile].flatMap(([file, entries]) => [
       `  <testsuite${attributes({
-        name: file || manifest.runner.name,
+        name: file || fallbackName,
         ...counts(entries),
         timestamp,
         file: file || undefined,

@@ -31,42 +31,53 @@ describe('createManifestHeader', () => {
     expect(header).toEqual({
       createdAt: expect.any(String),
       projectRoot: '/p',
-      platform: {
-        osPlatform: process.platform,
+      host: {
+        os: {
+          name: process.platform,
+          version: expect.any(String),
+          release: expect.any(String),
+        },
         arch: process.arch,
-        osRelease: expect.any(String),
-        osVersion: expect.any(String),
       },
       ci: expect.objectContaining({
         provider: 'github',
         repositoryName: 'o/r',
       }),
       tool: DEFAULT_TOOL,
-      options: {},
       runner,
     });
   });
 
-  it('keeps what it is given, including an explicit null ci and upload', () => {
+  it('writes no runner and no target unless they are given', () => {
+    const header = createManifestHeader({ projectRoot: '/p', ci: null });
+    expect(Object.keys(header)).toEqual([
+      'createdAt',
+      'projectRoot',
+      'host',
+      'ci',
+      'tool',
+    ]);
+  });
+
+  it('keeps what it is given, including an explicit null ci and the tool config', () => {
     const header = createManifestHeader({
       projectRoot: '/p',
       runner,
       ci: null,
       createdAt: '2026-01-01T00:00:00.000Z',
-      platform: { osPlatform: 'linux', arch: 'arm64' },
-      options: { a: 1 },
-      upload: { buildId: 'b', url: 'u', level: 'images' },
+      host: { os: { name: 'linux' }, arch: 'arm64' },
+      tool: { name: 'my-plugin', config: { a: 1 } },
+      target: { browser: { name: 'chrome' } },
       env: { GITHUB_ACTIONS: 'true' },
     });
     expect(header).toEqual({
       createdAt: '2026-01-01T00:00:00.000Z',
       projectRoot: '/p',
-      platform: { osPlatform: 'linux', arch: 'arm64' },
+      host: { os: { name: 'linux' }, arch: 'arm64' },
       ci: null,
-      tool: DEFAULT_TOOL,
-      options: { a: 1 },
+      tool: { name: 'my-plugin', config: { a: 1 } },
       runner,
-      upload: { buildId: 'b', url: 'u', level: 'images' },
+      target: { browser: { name: 'chrome' } },
     });
   });
 });
@@ -82,7 +93,7 @@ describe('path helpers', () => {
     expect(actualSiblingOf('/x/home.png')).toBe('/x/home.actual.png');
     expect(nativeRenderer(undefined)).toBeUndefined();
     expect(
-      nativeRenderer({ osPlatform: 'linux', browser: { name: 'chrome' } }),
+      nativeRenderer({ os: { name: 'linux' }, browser: { name: 'chrome' } }),
     ).toEqual({ backend: 'native', browser: 'chrome' });
   });
 });
@@ -108,11 +119,13 @@ describe('ManifestBuilder', () => {
       diffRatio: 0.25,
       maxDiffRatio: 0.01,
       actualSize: { width: 3, height: 2 },
-      platform: {
-        osPlatform: 'linux',
+      engine: { name: 'pixelmatch', version: '8.0.0' },
+      engineOptions: { threshold: 0.1 },
+      target: {
+        os: { name: 'linux' },
         browser: { name: 'chrome', version: '130' },
+        viewport: { width: 1280, height: 720 },
       },
-      viewport: { width: 1280, height: 720 },
       message: 'differs',
     });
 
@@ -121,10 +134,14 @@ describe('ManifestBuilder', () => {
       test: {
         filePath: 'e2e/home.spec.ts',
         titlePath: ['home', 'renders'],
-        retry: 0,
       },
       status: 'failed',
-      comparison: { diffRatio: 0.25, maxDiffRatio: 0.01 },
+      comparison: {
+        diffRatio: 0.25,
+        maxDiffRatio: 0.01,
+        engine: { name: 'pixelmatch', version: '8.0.0' },
+        options: { threshold: 0.1 },
+      },
       images: {
         baseline: { path: 'shots/home_#0.png' },
         actual: { path: 'shots/home_#0.actual.png', width: 3, height: 2 },
@@ -132,12 +149,11 @@ describe('ManifestBuilder', () => {
       },
       baselineWritten: false,
       recordedAt: expect.any(String),
-      platform: {
-        osPlatform: 'linux',
+      target: {
+        os: { name: 'linux' },
         browser: { name: 'chrome', version: '130' },
+        viewport: { width: 1280, height: 720 },
       },
-      viewport: { width: 1280, height: 720 },
-      options: undefined,
       renderer: { backend: 'native', browser: 'chrome', browserVersion: '130' },
       hashes: { actual: sha(png(3, 2, 1)), diff: sha(png(3, 2, 2)) },
       message: 'differs',
@@ -156,7 +172,6 @@ describe('ManifestBuilder', () => {
     });
     expect(entry).toMatchObject({
       name: 'home',
-      test: { filePath: '', titlePath: [], retry: 0 },
       comparison: { diffRatio: 0 },
       images: {
         baseline: { path: 'base/home.png' },
@@ -164,8 +179,17 @@ describe('ManifestBuilder', () => {
         diff: { path: null },
       },
       hashes: {},
-      message: '',
     });
+    // what the writer was not told stays out: no test, no message, no retry
+    expect(Object.keys(JSON.parse(JSON.stringify(entry)))).toEqual([
+      'name',
+      'status',
+      'comparison',
+      'images',
+      'baselineWritten',
+      'recordedAt',
+      'hashes',
+    ]);
     expect(entry.renderer).toBeUndefined();
     // an unknown limit stays absent instead of reading as zero tolerance
     expect(entry.comparison).toEqual({ diffRatio: 0 });
@@ -201,7 +225,7 @@ describe('ManifestBuilder', () => {
       diffPath: 'out/d.png',
       name: 'custom',
       status: 'failed',
-      platform: { osPlatform: 'linux', browser: { name: 'chrome' } },
+      target: { os: { name: 'linux' }, browser: { name: 'chrome' } },
       renderer: {
         backend: 'docker',
         browser: 'chromium',
@@ -303,10 +327,10 @@ describe('ManifestBuilder', () => {
       status: 'passed',
     });
     expect(
-      builder.entries().map((e) => [e.name, e.test.retry, e.status]),
+      builder.entries().map((e) => [e.name, e.test?.retry, e.status]),
     ).toEqual([
       ['a_#0', 1, 'passed'],
-      ['o_#0', 0, 'passed'],
+      ['o_#0', undefined, 'passed'],
     ]);
   });
 
@@ -382,14 +406,14 @@ describe('ManifestBuilder', () => {
       diffRatio: 0.3,
       maxDiffRatio: 0.01,
       actualSize: { width: 10, height: 10 },
-      platform: { osPlatform: 'linux', browser: { name: 'chrome' } },
+      target: { os: { name: 'linux' }, browser: { name: 'chrome' } },
     });
     writePng(path.join(root, 'shots', 'home.png'), 10, 10, 7);
 
     const approved = builder.approve({ actualPath: 'shots/home.actual.png' });
     expect(approved).toEqual({
       name: 'home',
-      test: { filePath: 'e2e/home.spec.ts', titlePath: ['home'], retry: 0 },
+      test: { filePath: 'e2e/home.spec.ts', titlePath: ['home'] },
       status: 'approved',
       comparison: { diffRatio: 0.3, maxDiffRatio: 0.01 },
       images: {
@@ -399,9 +423,7 @@ describe('ManifestBuilder', () => {
       },
       baselineWritten: true,
       recordedAt: expect.any(String),
-      platform: { osPlatform: 'linux', browser: { name: 'chrome' } },
-      viewport: undefined,
-      options: undefined,
+      target: { os: { name: 'linux' }, browser: { name: 'chrome' } },
       renderer: { backend: 'native', browser: 'chrome' },
       hashes: { baseline: sha(png(10, 10, 7)) },
       message: 'Baseline image was replaced with the approved screenshot.',
@@ -416,7 +438,7 @@ describe('ManifestBuilder', () => {
     });
     expect(fresh).toMatchObject({
       name: 'x',
-      test: { filePath: 'e2e/x.spec.ts', titlePath: [], retry: 0 },
+      test: { filePath: 'e2e/x.spec.ts', titlePath: [] },
       status: 'approved',
       comparison: { diffRatio: 0 },
       images: {
@@ -447,7 +469,7 @@ describe('ManifestBuilder', () => {
     });
     expect(builder.dropTestFile('nope.spec.ts')).toBe(false);
     expect(builder.dropTestFile(path.join(root, 'a.spec.ts'))).toBe(true);
-    expect(builder.entries().map((e) => e.test.filePath)).toEqual([
+    expect(builder.entries().map((e) => e.test?.filePath)).toEqual([
       'b.spec.ts',
     ]);
     builder.clear();
@@ -489,7 +511,7 @@ describe('ManifestBuilder', () => {
         actualPath: 'a.png',
         baselinePath: 'a.png',
         status: 'passed',
-      }).test.filePath;
+      }).test?.filePath;
     expect(file('./e2e/a.spec.ts')).toBe('e2e/a.spec.ts');
     expect(file('e2e//a.spec.ts')).toBe('e2e/a.spec.ts');
     expect(builder.dropTestFile('./e2e/a.spec.ts')).toBe(true);
@@ -501,7 +523,7 @@ describe('ManifestBuilder', () => {
       projectRoot: root,
       runner,
       ci: null,
-      upload: { buildId: 'b', url: 'u', level: 'images' },
+      target: { browser: { name: 'chrome' } },
     });
     builder.record({
       actualPath: 'a.png',
@@ -515,12 +537,11 @@ describe('ManifestBuilder', () => {
       'createdAt',
       'updatedAt',
       'projectRoot',
-      'platform',
+      'host',
       'ci',
       'tool',
-      'options',
       'runner',
-      'upload',
+      'target',
       'summary',
       'entries',
     ]);
@@ -538,6 +559,9 @@ describe('ManifestBuilder', () => {
       needsHuman: 0,
     });
     expect(json.entries).toHaveLength(1);
-    expect(Object.keys(builderIn(root).toJSON())).not.toContain('upload');
+    expect(Object.keys(builderIn(root).toJSON())).not.toContain('target');
+    expect(
+      Object.keys(new ManifestBuilder({ projectRoot: root }).toJSON()),
+    ).not.toContain('runner');
   });
 });

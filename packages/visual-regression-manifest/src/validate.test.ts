@@ -27,27 +27,49 @@ describe('validateAgainst (cross-checked with Ajv)', () => {
       agreesWithAjv(
         manifest([], {
           ci: null,
-          options: {},
-          runner: { name: 'x' },
-          platform: { osPlatform: 'linux', arch: 'x64' },
+          tool: { name: 'x' },
+          runner: undefined,
+          target: undefined,
+          host: { os: { name: 'linux' } },
         }),
+      ),
+    ).toEqual([]);
+    // an entry needs no test, no target and no message
+    expect(
+      agreesWithAjv(
+        manifest([
+          {
+            name: 'home',
+            status: 'passed',
+            comparison: { diffRatio: 0 },
+            images: {
+              baseline: { path: 'home.png' },
+              actual: { path: null },
+              diff: { path: null },
+            },
+            baselineWritten: false,
+            recordedAt: '2026-09-22T10:00:00.000Z',
+          },
+        ]),
       ),
     ).toEqual([]);
     expect(agreesWithAjv({ ...manifest(), future: 1 })).toEqual([]);
     expect(
-      agreesWithAjv(withEntry({ future: true, platform: undefined })),
+      agreesWithAjv(withEntry({ future: true, target: undefined })),
     ).toEqual([]);
     expect(
       agreesWithAjv(
         manifest([], {
           ci: { provider: null },
-          upload: { buildId: 'b', url: 'u', level: 'images' },
+          tool: { name: 'x', config: { anything: ['goes'] } },
         }),
       ),
     ).toEqual([]);
     expect(
       agreesWithAjv(
-        manifest([], { runner: { name: 'pw', specPattern: ['a'] } }),
+        manifest([], {
+          runner: { name: 'pw', extra: { playwright: { projects: ['a'] } } },
+        }),
       ),
     ).toEqual([]);
   });
@@ -197,12 +219,12 @@ describe('validateAgainst (cross-checked with Ajv)', () => {
     expect(
       agreesWithAjv(
         withEntry({
-          platform: { osPlatform: 'ios', osVersion: '18.2' },
           renderer: { backend: 'device', name: 'iPhone 16' },
           target: {
             kind: 'mobile',
-            device: { model: 'iPhone 16' },
-            display: { density: 3, orientation: 'portrait' },
+            os: { name: 'ios', version: '18.2' },
+            device: { model: 'iPhone 16', orientation: 'portrait' },
+            viewport: { density: 3 },
           },
           variant: 'iphone16-ios18-light',
         }),
@@ -211,28 +233,39 @@ describe('validateAgainst (cross-checked with Ajv)', () => {
     expect(
       agreesWithAjv(
         withEntry({
-          options: {
-            imagesPath: 'x',
-            maxDiffRatio: 0.1,
-            diffConfig: {},
-            createMissingImages: true,
-            updateImages: 'always',
-            forceDeviceScaleFactor: true,
-            screenshotConfig: {},
+          comparison: {
+            diffRatio: 0,
+            engine: { name: 'pixelmatch', version: '8.0.0' },
+            options: { threshold: 0.1, anything: { goes: true } },
           },
         }),
       ),
+    ).toEqual([]);
+    expect(
+      agreesWithAjv(
+        withEntry({
+          comparison: { diffRatio: 0, engine: { version: '8.0.0' } },
+        }),
+      ),
     ).toEqual([
-      {
-        path: 'entries.0.options.updateImages',
-        message: 'does not match any allowed shape, got "always"',
-      },
+      { path: 'entries.0.comparison.engine.name', message: 'is required' },
     ]);
     expect(
-      agreesWithAjv(withEntry({ platform: { arch: 'x64' } as never })),
+      agreesWithAjv(withEntry({ target: { browser: { version: '130' } } })),
     ).toEqual([
-      { path: 'entries.0.platform.osPlatform', message: 'is required' },
+      { path: 'entries.0.target.browser.name', message: 'is required' },
     ]);
+    expect(
+      agreesWithAjv(
+        manifest([], { host: { os: { version: '24.04' } } as never }),
+      ),
+    ).toEqual([{ path: 'host.os.name', message: 'is required' }]);
+    expect(agreesWithAjv(withEntry({ test: { titlePath: ['a'] } }))).toEqual([
+      { path: 'entries.0.test.filePath', message: 'is required' },
+    ]);
+    expect(
+      agreesWithAjv(withEntry({ test: { filePath: 'a', titlePath: [] } })),
+    ).toEqual([]);
     expect(agreesWithAjv({ ...manifest(), createdAt: 'yesterday' })).toEqual([
       {
         path: 'createdAt',
@@ -284,6 +317,7 @@ describe('validateAgainst (cross-checked with Ajv)', () => {
         message: 'must match ^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$',
       },
     ]);
+    // the schema takes any semver; which versions a reader accepts is the reader's rule
     expect(
       agreesWithAjv({ ...manifest(), specVersion: '1.0.0-beta.1' }),
     ).toEqual([]);
@@ -339,13 +373,11 @@ describe('validateAgainst (cross-checked with Ajv)', () => {
       'createdAt',
       'runner.name',
       'entries.0.name',
-      'entries.0.test',
       'entries.0.status',
       'entries.0.comparison',
       'entries.0.images',
       'entries.0.baselineWritten',
       'entries.0.recordedAt',
-      'entries.0.message',
     ]);
   });
 

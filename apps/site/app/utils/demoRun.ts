@@ -1,6 +1,7 @@
 // The run behind chapter 5's artifact demo: five screenshots of the mock
 // checkout are compared for real (two fail), encoded as PNG, and described by a
 // manifest. It is deterministic, so the viewer can regenerate it from a URL.
+import data from '~/generated/manifest.json';
 import { renderMockScreen, type MockScreenOptions } from './mockScreen';
 import { pixelDiff } from './pixelDiff';
 
@@ -112,28 +113,19 @@ const manifestFor = (rs: DemoResult[]) => {
     },
     baselineWritten: false,
     recordedAt: now,
-    platform: {
-      osPlatform: 'linux',
-      browser: { name: 'chromium', version: '142' },
-    },
-    viewport: { width, height },
-    message:
-      status === 'failed'
-        ? `${(ratio * 100).toFixed(2)}% of pixels differ, allowed ${(MAX_RATIO * 100).toFixed(2)}%`
-        : '',
+    ...(status === 'failed' && {
+      message: `${(ratio * 100).toFixed(2)}% of pixels differ, allowed ${(MAX_RATIO * 100).toFixed(2)}%`,
+    }),
   }));
+  const shot = rs[0];
   const failed = entries.filter((e) => e.status === 'failed').length;
   return {
     reportFormat: 'visual-regression-manifest',
-    specVersion: '1.0.0-beta.1',
+    specVersion: data.specVersion,
     createdAt: now,
     updatedAt: now,
     projectRoot: '/home/runner/work/shop/shop',
-    platform: {
-      osPlatform: 'linux',
-      osVersion: 'ubuntu-24.04',
-      nodeVersion: 'v24.0.0',
-    },
+    host: { os: { name: 'linux', version: 'ubuntu-24.04' }, arch: 'x64' },
     ci: {
       provider: 'github',
       buildId: '38649941412',
@@ -143,8 +135,19 @@ const manifestFor = (rs: DemoResult[]) => {
       pullRequest: { number: 42 },
     },
     tool: { name: 'visual-regression.dev demo', version: '1' },
-    options: {},
     runner: { name: 'playwright', version: '1.58.0' },
+    // every screenshot of the run is the same page in the same browser
+    target: {
+      os: { name: 'linux' },
+      browser: { name: 'chromium', version: '142' },
+      ...(shot && {
+        viewport: {
+          width: shot.width / SCALE,
+          height: shot.height / SCALE,
+          density: SCALE,
+        },
+      }),
+    },
     summary: {
       entries: entries.length,
       passed: entries.length - failed,

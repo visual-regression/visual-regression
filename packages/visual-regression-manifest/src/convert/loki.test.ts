@@ -96,6 +96,7 @@ describe('fromLoki', () => {
         referencesWithoutShot: ['chrome_iphone7_Button_Primary.png'],
       },
     });
+    expect(manifest.entries[1].comparison).not.toHaveProperty('engine');
     expect(manifest.entries[1]).toMatchObject({
       comparison: {
         diffRatio: 0,
@@ -129,7 +130,8 @@ describe('fromLoki', () => {
     expect(manifest.entries[0]).toMatchObject({
       name: 'Button-Primary',
       status: 'failed',
-      comparison: { diffRatio: 0 },
+      // the engine is named because the caller said which one the run used
+      comparison: { diffRatio: 0, engine: { name: 'looks-same' } },
       images: { diff: { path: 'dif/Button-Primary.png' } },
     });
     expect(manifest.entries[0].comparison).not.toHaveProperty('maxDiffRatio');

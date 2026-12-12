@@ -108,19 +108,21 @@ const writer = new ManifestWriter(file, {
   projectRoot: dir,
   tool: { name: 'verify-sample-run', version: '0.0.0' },
   runner: { name: 'sample' },
+  // what every screenshot of the run shows; `checkout` states its own viewport
+  target: {
+    os: { name: 'linux' },
+    browser: { name: 'chromium', version: '130' },
+    viewport: { width: W, height: H },
+  },
 });
 const base = {
   testFile: 'e2e/pages.spec.ts',
   maxDiffRatio: 0.01,
   colorThreshold: 0.1,
   colorMetric: 'yiq',
-  viewport: { width: W, height: H },
+  engine: { name: 'pixelmatch', version: '7.1.0' },
   actualSize: { width: W, height: H },
   baselineSize: { width: W, height: H },
-  platform: {
-    osPlatform: 'linux',
-    browser: { name: 'chromium', version: '130' },
-  },
 };
 const at = (n) => `e2e/__image_snapshots__/${n}`;
 writer.record({
@@ -138,6 +140,7 @@ writer.record({
   ...base,
   titlePath: ['pages', 'checkout renders'],
   status: 'missing-baseline',
+  target: { viewport: { width: W / 2, height: H / 2, density: 2 } },
   baselinePath: at('checkout_#0.png'),
   actualPath: at('checkout_#0.actual.png'),
   diffPath: null,

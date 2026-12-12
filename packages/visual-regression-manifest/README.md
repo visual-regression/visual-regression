@@ -16,11 +16,11 @@
   </a>
 </p>
 
-A run manifest is one JSON file per test run that lists every screenshot comparison the run made. Each entry records the test it came from, whether it passed, failed, created or updated its baseline, the diff ratio, and where the baseline, actual and diff images are. Next to the entries, the file records where the run happened (CI provider, repository, commit, pull request, build id) and what it ran with (tool, runner, browser, options), so a tool that runs after the tests (a PR comment bot, a review dashboard, an approval tool) reads one file instead of parsing logs or walking the snapshots directory.
+A run manifest is one JSON file per test run that lists every screenshot comparison the run made. Each entry records the test it came from, whether it passed, failed, created or updated its baseline, the diff ratio, and where the baseline, actual and diff images are. Next to the entries, the file records where the run happened (CI provider, repository, commit, pull request, build id) and what it ran with (tool, runner, browser, engine), so a tool that runs after the tests (a PR comment bot, a review dashboard, an approval tool) reads one file instead of parsing logs or walking the snapshots directory.
 
-The format is runner-agnostic. The same file is written by the [pixsame](https://pixsame.com) Cypress and Playwright integrations and by the converters in this package for tools that write no manifest of their own: Playwright's `toHaveScreenshot`, Vitest's `toMatchScreenshot`, jest-image-snapshot, BackstopJS and [the others in the list](#command-line), down to any tool that leaves image files behind. Only the `runner` block carries runner vocabulary.
+The format is runner-agnostic. The same file is written by the [pixsame](https://pixsame.com) Cypress and Playwright integrations and by the converters in this package for tools that write no manifest of their own: Playwright's `toHaveScreenshot`, Vitest's `toMatchScreenshot`, jest-image-snapshot, BackstopJS and [the others in the list](#command-line), down to any tool that leaves image files behind. No field carries one tool's vocabulary: what only one tool knows goes under that tool's own key (`tool.config`, `runner.extra`, `comparison.options`, `extra`).
 
-It is built on [CTRF](https://ctrf.io), the Common Test Report Format: the envelope (`reportFormat`, `specVersion`), `tool`, `summary`, the CI and platform fields and the open `extra` objects carry CTRF's names, so a manifest converts to a CTRF report and back without renaming anything ([`toCtrf` / `fromCtrf`](#ctrf)). This format adds what CTRF has no field for: a visual comparison's three images, its statuses, its diff ratio and its threshold.
+It is built on [CTRF](https://ctrf.io), the Common Test Report Format: the envelope (`reportFormat`, `specVersion`), `tool`, `summary`, the CI fields and the open `extra` objects carry CTRF's names, so a manifest converts to a CTRF report and back without renaming anything ([`toCtrf` / `fromCtrf`](#ctrf)). This format adds what CTRF has no field for: a visual comparison's three images, its statuses, its diff ratio and its threshold.
 
 A manifest also exports to the reports other tools already read: [Allure results](#allure), where a comparison shows up in Allure's image diff view, and [JUnit XML](#junit-xml), which most CI systems take.
 
@@ -38,7 +38,7 @@ The spec lives at [visual-regression.dev/manifest](https://visual-regression.dev
 
 ## The format
 
-A manifest is one JSON object. Its header says what wrote the file, what ran the tests and where (`tool`, `runner`, `platform`, `ci`), `summary` counts the outcomes, and `entries` holds one object per screenshot comparison: its status, the measured difference, the limits it was checked against and the paths of the baseline, actual and diff images.
+A manifest is one JSON object. Its header says what wrote the file, what ran the tests, where, and against what (`tool`, `runner`, `host`, `ci`, `target`), `summary` counts the outcomes, and `entries` holds one object per screenshot comparison: its status, the measured difference, the limits it was checked against and the paths of the baseline, actual and diff images.
 
 The JSON Schema at `https://visual-regression.dev/schema/v1.json` is the normative description. The package ships the same file as `visual-regression-manifest/schema.json` and as the `manifestSchema` export (in the repository it is `src/schema.json`), and the TypeScript types (`Manifest`, `ManifestEntry`, ...) mirror it. [Schema fields](https://visual-regression.dev/manifest/schema) describes every field.
 
@@ -49,15 +49,14 @@ A trimmed manifest with one failed comparison. The block is annotated for readin
 ```jsonc
 {
   "reportFormat": "visual-regression-manifest",
-  "specVersion": "1.0.0-beta.1",
+  "specVersion": "1.0.0-beta.2",
   "createdAt": "2026-09-22T10:00:00.000Z",
   "updatedAt": "2026-09-22T10:03:12.481Z",
   "projectRoot": "/home/runner/work/app/app", // every relative path below resolves against it
-  "platform": {
-    "osPlatform": "linux",
+  "host": {
+    "os": { "name": "linux", "release": "6.8.0-1021-azure" },
     "arch": "x64",
-    "osRelease": "6.8.0-1021-azure",
-  },
+  }, // the machine that ran the tests
   "ci": {
     "provider": "github",
     "repositoryName": "acme/app",
@@ -78,14 +77,18 @@ A trimmed manifest with one failed comparison. The block is annotated for readin
   "tool": {
     "name": "@pixsame/cypress-plugin-visual-regression-diff",
     "version": "4.3.0",
+    "config": { "maxDiffThreshold": 0.01 }, // its configuration, in its own vocabulary
   }, // what wrote the file
-  "options": { "updateImages": "failures-only" }, // the tool's global options, in its own vocabulary
   "runner": {
     "name": "cypress",
     "version": "16.1.0",
-    "testingType": "e2e",
-    "mode": "run",
-  }, // what ran the tests; only `name` is required
+    "extra": { "cypress": { "testingType": "e2e" } }, // what only this runner knows
+  }, // what ran the tests, when the writer knows
+  "target": {
+    "os": { "name": "linux" },
+    "browser": { "name": "chrome", "version": "130.0.0.0" },
+    "viewport": { "width": 1280, "height": 720 },
+  }, // what the screenshots show; an entry states only what differs
   "summary": {
     "entries": 1,
     "passed": 0,
@@ -110,6 +113,8 @@ A trimmed manifest with one failed comparison. The block is annotated for readin
         "maxDiffRatio": 0.01,
         "colorThreshold": 0.1,
         "colorMetric": "yiq",
+        "engine": { "name": "pixelmatch", "version": "7.1.0" }, // what compared the images
+        "options": { "includeAA": true }, // the engine's other settings, in its own vocabulary
       },
       "images": {
         "baseline": {
@@ -129,12 +134,6 @@ A trimmed manifest with one failed comparison. The block is annotated for readin
       "baselineWritten": false,
       "recordedAt": "2026-09-22T10:03:12.480Z",
       "duration": 840, // ms, when the writer measured it
-      "platform": {
-        "osPlatform": "linux",
-        "arch": "x64",
-        "browser": { "name": "chrome", "version": "130.0.0.0" },
-      },
-      "viewport": { "width": 1280, "height": 720 },
       "renderer": {
         "backend": "native",
         "browser": "chrome",
@@ -165,9 +164,11 @@ Every entry has one of six statuses. The image columns say what a writer leaves 
 A comparison has two limits, and the entry records both next to the measured `diffRatio`:
 
 - `comparison.maxDiffRatio`, the largest share of differing pixels the comparison accepts, from 0 to 1. This is the image-level limit: `maxDiffPixelRatio` in Playwright, `allowedMismatchedPixelRatio` in Vitest, `failureThreshold` in jest-image-snapshot, `errorThreshold` in cypress-visual-regression, `misMatchThreshold` in BackstopJS, `changeThreshold` in Roborazzi, `maxDiffThreshold` in `@pixsame/cypress-plugin-visual-regression-diff`. Tools that take a pixel count (`maxDiffPixels`, `allowedMismatchedPixels`, `failureThreshold` with `failureThresholdType: 'pixel'`) are stored as a ratio of the image size and when both kinds are set the stricter one is stored. A ratio is portable across viewports, a count is not.
-- `comparison.colorThreshold`, the per-pixel color tolerance: how far apart two colors may be before the pixel counts as different (pixelmatch's `threshold`, which is `diffConfig.threshold` in the pixsame plugin). It is only meaningful with `comparison.colorMetric`, which names the scale: `yiq` (pixelmatch's weighted YIQ delta, 0 to 1: Playwright, Vitest's `pixelmatch` comparator, jest-image-snapshot and the pixsame plugin), `resemble` (Resemble.js's per-channel tolerance, BackstopJS) or `deltaE` (CIEDE2000, looks-same). The value is open: use your own string when none fits. A number on a different scale is not comparable, so a writer that does not know the metric leaves both out.
+- `comparison.colorThreshold`, the per-pixel color tolerance: how far apart two colors may be before the pixel counts as different (pixelmatch's `threshold`). It is only meaningful with `comparison.colorMetric`, which names the scale: `yiq` (pixelmatch's weighted YIQ delta, 0 to 1: Playwright, Vitest's `pixelmatch` comparator, jest-image-snapshot and the pixsame plugin), `resemble` (Resemble.js's per-channel tolerance, BackstopJS) or `deltaE` (CIEDE2000, looks-same). The value is open: use your own string when none fits. A number on a different scale is not comparable, so a writer that does not know the metric leaves both out.
 
-Both are optional. A missing `maxDiffRatio` means the writer does not know the limit, not that the tolerance is zero. `status` stays the outcome to trust: a ratio computed from a pixel count can disagree with the tool by a rounding error at the boundary.
+`comparison.engine` names what compared the images (`pixelmatch`, `resemble`, `odiff`, `looks-same`, or your own name) and, when the writer knows it, the version. The engine's other settings go under `comparison.options` in the engine's own vocabulary. A writer that is not certain of the engine leaves it out, and never guesses a version.
+
+All of these are optional. A missing `maxDiffRatio` means the writer does not know the limit, not that the tolerance is zero. `status` stays the outcome to trust: a ratio computed from a pixel count can disagree with the tool by a rounding error at the boundary.
 
 ### Rules
 
@@ -175,25 +176,30 @@ Every writer and reader follows these:
 
 - Paths are relative to `projectRoot` with `/` separators and may point outside the project (`../…`). `projectRoot` is the tested project, not necessarily the repository root: `ci.workspace` is the checkout directory.
 - `failed` and `missing-baseline` need a human. Copying `images.actual.path` over `images.baseline.path` approves them. `baselineWritten` says whether the working tree changed, whatever the status. `summary.needsHuman` counts them, so a consumer can decide without reading the entries.
-- `tool` wrote the file, `runner` ran the tests. A Cypress plugin reports itself as `tool` and Cypress as `runner`, a converter reports itself as `tool` and the tool it converted from as `runner`.
-- `platform` is where the test ran, `renderer` is where the pixels came from. Under `native` the renderer is the test browser itself. Entries with different renderers are different baselines.
-- Browsers are optional. Desktop and mobile tools leave `platform.browser` out and describe what they captured in the entry's `target` (device, OS version, display density and orientation, locale, theme, app, driver). The run-level `platform` is the host that ran the tests, not necessarily the device. `renderer.backend` is an open string (`native`, `docker`, `cloud`, or your own, e.g. `device`); `renderer.name` names what rendered the pixels.
-- `variant` is the baseline identity you control. Entries of the same screenshot name with a different `variant` (`iphone-16-ios18-dark`) never overwrite each other when manifests are merged. Without one, identity is `platform.osPlatform` + `platform.browser.name` + renderer.
+- `tool` wrote the file, `runner` ran the tests. A test-runner plugin reports itself as `tool` and the test runner as `runner`, a converter reports itself as `tool` and the tool it converted from as `runner`. A writer that does not know what ran the tests leaves `runner` out.
+- A field is required only when every writer can know it, and what is one tool's configuration lives under that tool's own key: the writer's under `tool.config`, the runner's under `runner.extra` in a key named after the runner, the comparison engine's under `comparison.options`, and anything else of an entry under its `extra` in a key named after the tool.
+- `host` is the machine that ran the tests, `target` is what the screenshot shows, `renderer` is where the pixels came from. `host.os.name` is a plain lower-case name, the value Node gives as `process.platform` (`linux`, `darwin`, `win32`). Under `native` the renderer is the test browser itself. Entries with different renderers are different baselines.
+- `target` is stated once for the run and again on an entry only for what differs. The entry's value replaces the run's for each top-level key it has (`os`, `browser`, `viewport`, `device`, ...), and the result is the entry's effective target ([`effectiveTarget`](#reading-manifests)). `target.viewport` is in CSS pixels and `density` is the device pixel ratio.
+- Everything in `target` is optional. Desktop and mobile tools leave `target.browser` out and say what they captured with the rest (`kind`, `device`, `os`, `locale`, `theme`, `app`, `driver`). `host` is the machine that ran the tests, not necessarily the device on the screenshot. `renderer.backend` is an open string (`native`, `docker`, `cloud`, or your own, e.g. `device`); `renderer.name` names what rendered the pixels.
+- `variant` is the baseline identity you control. Entries of the same screenshot name with a different `variant` (`iphone-16-ios18-dark`) never overwrite each other when manifests are merged. Without one, identity is the effective `target.os.name` + `target.browser.name` + renderer.
 - `subject` says what was captured, `extra` carries tool-specific detail. `subject` is a tool-neutral `{ id, kind }` (for example a Storybook story id with kind `story`) for tools that group or match entries by the thing shown rather than by the test. `extra` is an open object keyed by namespace, on the run, an entry, an image or an attachment: `design` (`tool`, `file`, `node`, `version` of the design-software source a baseline was exported from) and `storybook` (`args`, `globals`) are the conventional ones; `visualRegression` is reserved for the CTRF converters. Neither takes part in baseline identity, and readers ignore namespaces they do not know.
 - `attachments` are any other files of an entry (a trace, a video, a DOM snapshot), in CTRF's attachment shape (`name`, `contentType`, `path`).
 - Baseline, actual and diff share one image extension (PNG for every current writer); `.actual` and `.diff` go before it.
-- Every entry is self-sufficient (its own `platform`, `viewport`, `renderer`), so the entries of several manifests (a matrix of machines, one file per worker, e2e + component) can be merged.
+- An entry is complete together with the header of its own manifest, so the entries of several manifests (a matrix of machines, one file per worker, e2e + component) can be merged: `mergeManifests` gives every merged entry its effective target.
+- `test` is optional as a whole: a tool that only compares folders of images has no test to name. With it, `filePath` and `titlePath` are required.
 - One file per writer process, named `visual-regression-manifest[.<label>].json`, rewritten after every comparison, so it is complete even when the run is aborted. `/visual-regression-manifest{,.*}.json` (`MANIFEST_FILE_GLOB`) finds all of them in an artifact and nothing named merely alike. Merging warns when one run reports the same screenshot identity twice with different results; give such entries a distinct `variant`.
 - Consumers ignore keys they do not know.
 - On GitHub `pull_request` events `ci.commit` is the temporary merge commit; use `ci.pullRequest.headSha` / `headRef` to write to the branch. `ci.buildId` and `ci.runAttempt` locate the workflow artifact.
 
 ### Versioning and stability
 
-The format is at version `1.0.0-beta.1`. Writers put that into `specVersion` (the `MANIFEST_SPEC_VERSION` export), and the schema of major version 1 is the one published at `/schema/v1.json`.
+The format is at version `1.0.0-beta.2`. Writers put that into `specVersion` (the `MANIFEST_SPEC_VERSION` export), and the schema of major version 1 is the one published at `/schema/v1.json`.
 
-- The major of `specVersion` is bumped on breaking changes only, and a reader accepts every version with the major it knows.
+- Every change to the shape bumps `specVersion`, also between two pre-releases.
+- A reader of a stable version accepts every version with the same major. The major is bumped on breaking changes only.
+- A pre-release version is read only by the release that writes it. The reader and the validator of this package refuse a manifest of any other pre-release, and of any other major, with one error that names both versions (`specVersionMismatch` is the check on its own).
 - A reader ignores keys it does not know, so a field can be added without breaking it.
-- `1.0.0-beta.1` is a pre-release: the format has not been declared stable, and no list of fields that are frozen until `1.0.0` exists yet. Until then the shape can change between pre-releases of the package, so read a manifest with the reader and the viewer of the release that wrote it, pin the package version if you depend on the exact shape, and follow or join the discussion in the repository ([Status and contributing](#status-and-contributing)).
+- `1.0.0-beta.2` is a pre-release: the format has not been declared stable, and no list of fields that are frozen until `1.0.0` exists yet. Until then the shape can change between pre-releases of the package, so read a manifest with the reader and the viewer of the release that wrote it, pin the package version if you depend on the exact shape, and follow or join the discussion in the repository ([Status and contributing](#status-and-contributing)).
 
 ## Command line
 
@@ -259,7 +265,7 @@ Both write into the current directory unless `-o` says otherwise. The Allure exp
 
 ## Converting from other tools
 
-For a tool that writes no manifest, a converter builds one from what the tool leaves behind: a JSON report, folders of images, or both. Each section below says what to run, what the converter reads and what the tool's output cannot tell it. The limits (`maxDiffRatio`, `colorThreshold`) are what your tool was configured with; its files rarely say, so you pass them as options. The same converters run from the [command line](#command-line) without a script.
+For a tool that writes no manifest, a converter builds one from what the tool leaves behind: a JSON report, folders of images, or both. Each section below says what to run, what the converter reads and what the tool's output cannot tell it. The limits (`maxDiffRatio`, `colorThreshold`) are what your tool was configured with; its files rarely say, so you pass them as options. A converter names `comparison.engine` only when the tool's documentation settles it (pixelmatch for Playwright, cypress-visual-regression and cypress-image-diff-js, Resemble.js for BackstopJS, your `diffingEngine` for Loki) and never states a version, which no report carries. The same converters run from the [command line](#command-line) without a script.
 
 > [!NOTE]
 > Every converter except Loki's is tested against the real tool in the repository's [`examples/converters`](https://github.com/visual-regression/visual-regression/tree/main/examples/converters): the tool records baselines, one comparison is made to fail, one baseline is removed, and the converted manifest is checked against the files the tool left behind. Loki's converter is tested against its documented folder layout.
@@ -287,7 +293,7 @@ const manifest = fromPlaywrightReport(
     // colorThreshold: 0.2, // your pixelmatch `threshold` (colorMetric defaults to 'yiq')
     // the report carries none of these, so they come from your config
     // snapshotPathTemplate / snapshotDir: only when changed in playwright.config
-    // browsers: { chromium: { name: 'chromium', version: '130' } } for richer `platform` blocks
+    // browsers: { chromium: { name: 'chromium', version: '130' } } for the browser versions in `target.browser`
   },
 );
 writeManifestFile(
@@ -383,7 +389,7 @@ const manifest = fromCypressImageDiff(
 );
 ```
 
-One entry per `compareSnapshot`, named after the screenshot (`<spec name>-<name>` unless `exactName` or a `nameTemplate` was used), in the spec that took it; the report's browser becomes the entry's `platform.browser` and its Cypress version the `runner` version. The plugin's "percentage" is the square root of the share of differing pixels, and so is its `testThreshold`; the converter squares both back into `diffRatio` and `maxDiffRatio` and keeps the plugin's own numbers under `extra.cypressImageDiff`. The report leaves a path empty when the file did not exist, so the converter derives it from the folder layout. A failed test without a baseline is `missing-baseline` (`FAIL_ON_MISSING_BASELINE`); by default the plugin copies the comparison to the baseline instead and the test passes.
+One entry per `compareSnapshot`, named after the screenshot (`<spec name>-<name>` unless `exactName` or a `nameTemplate` was used), in the spec that took it; the report's browser becomes the run's `target.browser` and its Cypress version the `runner` version. The plugin's "percentage" is the square root of the share of differing pixels, and so is its `testThreshold`; the converter squares both back into `diffRatio` and `maxDiffRatio` and keeps the plugin's own numbers under `extra.cypressImageDiff`. The report leaves a path empty when the file did not exist, so the converter derives it from the folder layout. A failed test without a baseline is `missing-baseline` (`FAIL_ON_MISSING_BASELINE`); by default the plugin copies the comparison to the baseline instead and the test passes.
 
 ### BackstopJS
 
@@ -422,7 +428,7 @@ const manifest = fromRoborazziResults(
 );
 ```
 
-`changed` is `failed` (with `diff_percentage` as the ratio and the `_compare` composite as the diff image), `added` is `missing-baseline`, `unchanged` is `passed` and `recorded` is `updated`. Entries carry an emulated Android `target` and a `robolectric` renderer; `context_data` lands under `extra.roborazzi`.
+`changed` is `failed` (with `diff_percentage` as the ratio and the `_compare` composite as the diff image), `added` is `missing-baseline`, `unchanged` is `passed` and `recorded` is `updated`. The run carries an emulated Android `target` and its entries a `robolectric` renderer; `context_data` lands under `extra.roborazzi`.
 
 ### reg-cli and reg-suit
 
@@ -464,7 +470,7 @@ const manifest = fromLostPixel({
 });
 ```
 
-A current image without a baseline is `missing-baseline`; with a baseline, `meta.json` decides between `passed` and `failed` (and carries the `diffRatio`), or without it the difference image does. After `lost-pixel update`, which writes the baselines of changed and new shots, pass `update: true`: a changed shot is `updated` and a shot missing from `meta.json` (it had no baseline to compare against) is `created`; without the meta file a created baseline looks like a passed shot. A baseline with no current image was not shot in this run and gets no entry (listed under `extra.lostPixel.baselinesWithoutShot`). The breakpoint and browser labels Lost Pixel puts in file names (`home__[w320px|chromium]`) become the entry's `variant` and `platform.browser`.
+A current image without a baseline is `missing-baseline`; with a baseline, `meta.json` decides between `passed` and `failed` (and carries the `diffRatio`), or without it the difference image does. After `lost-pixel update`, which writes the baselines of changed and new shots, pass `update: true`: a changed shot is `updated` and a shot missing from `meta.json` (it had no baseline to compare against) is `created`; without the meta file a created baseline looks like a passed shot. A baseline with no current image was not shot in this run and gets no entry (listed under `extra.lostPixel.baselinesWithoutShot`). The breakpoint and browser labels Lost Pixel puts in file names (`home__[w320px|chromium]`) become the entry's `variant` and `target.browser`.
 
 ### Loki
 
@@ -562,15 +568,16 @@ const same = fromCtrf(JSON.parse(fs.readFileSync('ctrf-report.json', 'utf8')));
 | `createdAt`, `updatedAt`                                                                                        | `summary.start`, `summary.stop`, `timestamp`                                                   |
 | `summary`                                                                                                       | `summary.tests/passed/failed` (via the [status table](#statuses)); verbatim in `summary.extra` |
 | `ci.commit`, `branchName`, `repositoryName`, `repositoryUrl`, `buildId`, `buildName`, `buildNumber`, `buildUrl` | `environment.<same name>`; `ci.buildId` also as the root `runId`                               |
-| `platform.osPlatform`, `osRelease`, `osVersion`                                                                 | `environment.<same name>`                                                                      |
-| the rest of `ci` and `platform`                                                                                 | `environment.extra.visualRegression.{ci, platform}`                                            |
-| `specVersion`, `projectRoot`, `options`, `runner`, `upload`                                                     | `results.extra.visualRegression`                                                               |
+| `host.os.name`, `release`, `version`                                                                            | `environment.osPlatform`, `osRelease`, `osVersion`                                             |
+| the rest of `ci` and `host`                                                                                     | `environment.extra.visualRegression.{ci, host}`                                                |
+| `tool.config`                                                                                                   | `results.tool.extra.visualRegression.config`                                                   |
+| `specVersion`, `projectRoot`, `runner`, `target`                                                                | `results.extra.visualRegression`                                                               |
 | entry `name`, `test.titlePath`, `test.filePath`, `message`, `duration`, `test.retry`                            | `test.name`, `suite`, `filePath`, `message`, `duration`, `retries`                             |
 | `status`                                                                                                        | `test.status` (via the [status table](#statuses)) and `test.rawStatus` (verbatim)              |
 | `recordedAt`                                                                                                    | `test.stop` (and `start` when `duration` is known)                                             |
-| `platform.browser`, `target.device.model`                                                                       | `test.browser`, `test.device`                                                                  |
+| the effective `target.browser`, `target.device.model`                                                           | `test.browser`, `test.device`                                                                  |
 | `images.baseline/actual/diff`, `attachments`                                                                    | `test.attachments[]`, with `extra.visualRegression.role`, sizes and hashes on the images       |
-| `comparison`, `images`, `hashes`, `variant`, `renderer`, `target`, `subject`, `viewport`, ...                   | `test.extra.visualRegression`                                                                  |
+| `test`, `comparison`, `images`, `hashes`, `variant`, `renderer`, `target`, `subject`, ...                       | `test.extra.visualRegression`                                                                  |
 | any other `extra` namespace                                                                                     | the same namespace on the CTRF object                                                          |
 
 Reading a CTRF report back is [`fromCtrf`](#ctrf-reports).
@@ -590,22 +597,22 @@ writeAllureResults('allure-results', manifest);
 // then: npx allure generate allure-results
 ```
 
-| manifest                                                                                                 | Allure result                                                                                                              |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| entry `name`                                                                                             | `name`, the last part of `fullName`                                                                                        |
-| `status`                                                                                                 | `status`: `failed` and `missing-baseline` are `failed`, the rest `passed`; verbatim in the `visualRegression.status` label |
-| `message`                                                                                                | `statusDetails.message`                                                                                                    |
-| `test.filePath`, `test.titlePath`                                                                        | the `parentSuite`, `suite` and `subSuite` labels, `titlePath`                                                              |
-| `images` of an entry with an actual image                                                                | one `application/vnd.allure.image.diff` attachment holding the images (the actual image alone when there is no baseline)   |
-| the baseline of an entry without an actual image, `attachments`                                          | plain attachments, copied into the folder                                                                                  |
-| `variant`                                                                                                | the `variant` parameter                                                                                                    |
-| `comparison.diffRatio`, `maxDiffRatio`, `colorThreshold`, `colorMetric`, the browser, the OS, `viewport` | parameters left out of the test's history                                                                                  |
-| `recordedAt`, `duration`                                                                                 | `stop`, `start`                                                                                                            |
-| `runner.name`                                                                                            | the `framework` label                                                                                                      |
+| manifest                                                                                                                                | Allure result                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| entry `name`                                                                                                                            | `name`, the last part of `fullName`                                                                                        |
+| `status`                                                                                                                                | `status`: `failed` and `missing-baseline` are `failed`, the rest `passed`; verbatim in the `visualRegression.status` label |
+| `message`                                                                                                                               | `statusDetails.message`                                                                                                    |
+| `test.filePath`, `test.titlePath`                                                                                                       | the `parentSuite`, `suite` and `subSuite` labels, `titlePath`                                                              |
+| `images` of an entry with an actual image                                                                                               | one `application/vnd.allure.image.diff` attachment holding the images (the actual image alone when there is no baseline)   |
+| the baseline of an entry without an actual image, `attachments`                                                                         | plain attachments, copied into the folder                                                                                  |
+| `variant`                                                                                                                               | the `variant` parameter                                                                                                    |
+| `comparison.diffRatio`, `maxDiffRatio`, `colorThreshold`, `colorMetric`, the browser, the OS and the viewport of the effective `target` | parameters left out of the test's history                                                                                  |
+| `recordedAt`, `duration`                                                                                                                | `stop`, `start`                                                                                                            |
+| `runner.name`, when the manifest names a runner                                                                                         | the `framework` label                                                                                                      |
 
 The images are embedded in the attachment, so the results folder stands on its own. The files are added to whatever results the folder holds, and an entry always gets the same file names: exporting a run again overwrites its own files, but the files of entries that are gone stay until you empty the folder. `toAllureResults` gives the same files in memory, all at once; use `writeAllureResults` for a run with many or large images.
 
-The manifest says which files are read (its `projectRoot` and its paths), so export a manifest only when you trust where it comes from. The export reads regular files inside the project root and nothing else: a file that cannot be read, is not an image where one is due, or lies outside the project (by its path or through a link) is left out with a warning (`onWarning`, default `process.emitWarning`). `projectRoot` says where the images are when that is not the manifest's own `projectRoot`. Everything else in the manifest (hashes, renderer, CI, options) has no place in Allure results and is not written.
+The manifest says which files are read (its `projectRoot` and its paths), so export a manifest only when you trust where it comes from. The export reads regular files inside the project root and nothing else: a file that cannot be read, is not an image where one is due, or lies outside the project (by its path or through a link) is left out with a warning (`onWarning`, default `process.emitWarning`). `projectRoot` says where the images are when that is not the manifest's own `projectRoot`. Everything else in the manifest (hashes, renderer, CI, the tool's configuration) has no place in Allure results and is not written.
 
 Reading an Allure results folder is [`fromAllureResults`](#allure-results).
 
@@ -627,7 +634,7 @@ fs.writeFileSync('visual-regression-junit.xml', toJUnit(manifest));
 - The images are `[[ATTACHMENT|path]]` lines in `<system-out>`, the convention GitLab and the Jenkins JUnit Attachments plugin read. The diff comes first, then the actual image, then the baseline, and nothing says which is which. A reader copies the files these lines name, so a path that leaves the project is never written.
 - The test cases carry `<properties>` and a `file` attribute, which lenient readers accept and a strict JUnit schema does not.
 
-`attachmentPaths` chooses the paths: `'repository'` (the default) writes them relative to the repository root, which GitLab expects, and falls back to the project root when the manifest does not know the repository; `'absolute'` writes them under the manifest's `projectRoot`, which Jenkins expects; `false` leaves the lines out. `name` names the root `<testsuites>` (default: the manifest's `tool.name`).
+`attachmentPaths` chooses the paths: `'repository'` (the default) writes them relative to the repository root, which GitLab expects, and falls back to the project root when the manifest does not know the repository; `'absolute'` writes them under the manifest's `projectRoot`, which Jenkins expects; `false` leaves the lines out. `name` names the root `<testsuites>` (default: the manifest's `tool.name`). An entry without a test goes into a suite named after the runner, or after the tool when the manifest names no runner.
 
 ## Writing manifests
 
@@ -644,9 +651,14 @@ const writer = new ManifestWriter(
   {
     projectRoot: process.cwd(),
     tool: { name: 'my-visual-plugin', version: '1.0.0' }, // what writes the file
-    runner: { name: 'my-runner', version: '2.0.0' }, // what runs the tests; add any runner-specific keys
-    options: { maxDiffRatio: 0.01 }, // your global options, verbatim
-    // platform and ci are detected (GitHub Actions, GitLab CI) unless given
+    // ...and its configuration, verbatim: tool: { ..., config: { maxDiffRatio: 0.01 } }
+    runner: { name: 'my-runner', version: '2.0.0' }, // what runs the tests; what only it knows goes under `extra`
+    target: {
+      os: { name: process.platform },
+      browser: { name: 'chromium', version: '130' },
+      viewport: { width: 1280, height: 720 },
+    }, // what the screenshots of this run show
+    // host and ci are detected (GitHub Actions, GitLab CI) unless given
   },
 );
 
@@ -662,13 +674,12 @@ writer.record({
   maxDiffRatio: 0.01, // or leave it out when you do not know it
   colorThreshold: 0.1, // pixelmatch's per-pixel tolerance...
   colorMetric: 'yiq', // ...and the scale it is on
+  engine: { name: 'pixelmatch', version: '7.1.0' }, // what compared the images, when you know
+  engineOptions: { includeAA: true }, // its other settings, written as `comparison.options`
   baselineWritten: false,
   duration: 840,
-  actualSize: { width: 1280, height: 720 },
-  platform: {
-    osPlatform: process.platform,
-    browser: { name: 'chromium', version: '130' },
-  },
+  actualSize: { width: 780, height: 1688 },
+  target: { viewport: { width: 390, height: 844, density: 2 } }, // only what differs from the run's
   attachments: [
     { name: 'trace', contentType: 'application/zip', path: 'trace.zip' },
   ],
@@ -679,7 +690,7 @@ writer.dropTestFile('e2e/home.spec.ts'); // before re-running a file in an inter
 writer.reset(); // start of a run: forget everything, delete the file
 ```
 
-`ManifestBuilder` is the same without the file (`toJSON()` gives the manifest), and `writeManifestFile` is the atomic write on its own. The writer computes project-relative paths, `null`s images that do not exist, hashes the ones that do, derives a `native` renderer from `platform`, keeps `summary` up to date and sorts entries by test file and name.
+`ManifestBuilder` is the same without the file (`toJSON()` gives the manifest), and `writeManifestFile` is the atomic write on its own. The writer computes project-relative paths, `null`s images that do not exist, hashes the ones that do, derives a `native` renderer from the browser of the entry's effective target, keeps `summary` up to date and sorts entries by test file and name.
 
 ## Reading manifests
 
@@ -714,11 +725,22 @@ try {
 }
 ```
 
-`parseManifest` validates against the shipped schema with a small built-in interpreter (cross-checked against Ajv in the test suite); `validateManifest` returns the issues without throwing and `isManifest` is the type guard. Unknown keys pass through untouched.
+`parseManifest` validates against the shipped schema with a small built-in interpreter (cross-checked against Ajv in the test suite); `validateManifest` returns the issues without throwing and `isManifest` is the type guard. Unknown keys pass through untouched. A manifest of a format version this package does not read is refused with one issue that names both versions ([Versioning and stability](#versioning-and-stability)).
+
+An entry states only the part of `target` that differs from the run's, so read it through `effectiveTarget`:
+
+```ts
+import { effectiveTarget } from 'visual-regression-manifest';
+
+for (const entry of manifest.entries) {
+  const target = effectiveTarget(entry, manifest);
+  // target?.browser?.name, target?.viewport?.width, target?.device?.model, ...
+}
+```
 
 ## Merging the manifests of a run
 
-A run usually produces several manifests. `mergeManifests` concatenates them into one list keyed by screenshot name, test file, platform and renderer, with a later CI attempt winning over an earlier one, and prepares what an approval tool needs:
+A run usually produces several manifests. `mergeManifests` concatenates them into one list keyed by screenshot name, test file, target (OS and browser) and renderer, with a later CI attempt winning over an earlier one, and prepares what an approval tool needs:
 
 ```ts
 import { mergeManifests, selectEntries } from 'visual-regression-manifest';
@@ -733,6 +755,7 @@ run.needsHuman; // the failed and missing-baseline entries
 run.warnings; // manifests written for another commit/run/repository, renderer fallbacks, unapprovable project roots
 for (const {
   entry,
+  target, // the entry's effective target
   repoPaths,
   keyHash,
   unapprovableReason,
@@ -740,7 +763,7 @@ for (const {
 } of run.needsHuman) {
   // repoPaths: baseline/actual/diff relative to the repository root (`null` when they escape it)
   // keyHash: a short stable id for buttons and commands
-  // collidesWith: other entries writing the same baseline file (two platforms, one path)
+  // collidesWith: other entries writing the same baseline file (two targets, one path)
 }
 
 // `/approve-visuals home_#0 "about_#0 (darwin / chrome)"`
@@ -759,12 +782,13 @@ Everything is exported from the package root; the schema is also at `visual-regr
 | `Manifest`, `ManifestEntry`, `ManifestStatus`, `ManifestCi`, `ManifestRunner`, ...                                                                                                                                                            | the types                                                             |
 | `MANIFEST_REPORT_FORMAT`, `MANIFEST_SPEC_VERSION`, `MANIFEST_FILE_PREFIX`, `MANIFEST_FILE_GLOB`, `getManifestFileName`, `isManifestFileName`, `IMAGE_SUFFIX`                                                                                  | the format's constants and naming conventions                         |
 | `MANIFEST_STATUSES`, `NEEDS_HUMAN_STATUSES`, `needsHuman`, `summarize`, `countByStatus`                                                                                                                                                       | status vocabulary and counts                                          |
-| `parseManifest`, `parseManifestJson`, `validateManifest`, `isManifest`, `ManifestParseError`, `validateAgainst`                                                                                                                               | validation                                                            |
+| `parseManifest`, `parseManifestJson`, `validateManifest`, `isManifest`, `ManifestParseError`, `validateAgainst`, `specVersionMismatch`                                                                                                        | validation                                                            |
 | `readManifestFile`, `readManifestFiles`, `findManifestFiles`                                                                                                                                                                                  | files                                                                 |
-| `mergeManifests`, `selectEntries`, `entryKey`, `keyHash`, `platformLabel`, `rendererLabel`                                                                                                                                                    | merging                                                               |
+| `effectiveTarget`                                                                                                                                                                                                                             | the target of an entry: the run's, with what the entry states over it |
+| `mergeManifests`, `selectEntries`, `entryKey`, `keyHash`, `targetLabel`, `rendererLabel`                                                                                                                                                      | merging                                                               |
 | `projectDirInRepo`, `toRepoPath`, `toProjectRelative`, `resolveInProject`, `isSafeRelativePath`, `toPosix`                                                                                                                                    | path helpers for writers and approval tools                           |
 | `ManifestWriter`, `ManifestBuilder`, `writeManifestFile`, `createManifestHeader`, `DEFAULT_TOOL`                                                                                                                                              | writing                                                               |
-| `hostPlatform`, `nativeRenderer`, `hashesOf`, `compareEntries`, `nameFromImagePath`, `actualSiblingOf`, `baselineSiblingOf`, `diffSiblingOf`                                                                                                  | what the writer fills in, for code that builds entries itself         |
+| `detectHost`, `nativeRenderer`, `hashesOf`, `compareEntries`, `nameFromImagePath`, `actualSiblingOf`, `baselineSiblingOf`, `diffSiblingOf`                                                                                                    | what the writer fills in, for code that builds entries itself         |
 | `detectCi`                                                                                                                                                                                                                                    | the `ci` block from environment variables (GitHub Actions, GitLab CI) |
 | `maxRatioFrom`, `entryLimits`                                                                                                                                                                                                                 | a ratio and a pixel-count limit as one `maxDiffRatio`                 |
 | `readPngSize`                                                                                                                                                                                                                                 | width and height from a PNG header                                    |
@@ -778,7 +802,7 @@ Everything is exported from the package root; the schema is also at `visual-regr
 
 The manifest is a proposed standard, not an official one: an open, MIT-licensed format with a JSON Schema, this reference library and converters, maintained by the [pixsame](https://pixsame.com) team in the [visual-regression](https://github.com/visual-regression/visual-regression) repository and meant to stay useful to every visual regression tool.
 
-- The format is at `1.0.0-beta.1`, a pre-release: see [Versioning and stability](#versioning-and-stability).
+- The format is at `1.0.0-beta.2`, a pre-release: see [Versioning and stability](#versioning-and-stability).
 - The pixsame Cypress plugin writes it; for other tools this package [converts](#converting-from-other-tools) their output.
 - It is built on CTRF, which has no fields for a screenshot comparison yet. The proposal to add them upstream is drafted in [`docs/ctrf-proposal.md`](https://github.com/visual-regression/visual-regression/blob/main/packages/visual-regression-manifest/docs/ctrf-proposal.md).
 

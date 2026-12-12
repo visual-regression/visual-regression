@@ -35,6 +35,8 @@ describe('fromCypressImageDiff', () => {
       const failed = must(
         manifest.entries.find((e) => e.name === 'box.cy-box-b'),
       );
+      // the report names the browser of the run
+      expect(manifest.target).toMatchObject({ browser: { name: 'electron' } });
       expect(failed).toMatchObject({
         status: 'failed',
         test: { filePath: 'cypress/e2e/image-diff/box.cy.js' },
@@ -44,6 +46,7 @@ describe('fromCypressImageDiff', () => {
           maxDiffRatio: 0,
           colorThreshold: 0.1,
           colorMetric: 'yiq',
+          engine: { name: 'pixelmatch' },
         },
         images: {
           baseline: {
@@ -56,7 +59,6 @@ describe('fromCypressImageDiff', () => {
             path: 'cypress/image-diff/cypress-image-diff-screenshots/diff/box.cy-box-b.png',
           },
         },
-        platform: { browser: { name: 'electron' } },
         extra: {
           cypressImageDiff: {
             percentage: 1,
@@ -159,6 +161,7 @@ describe('fromCypressImageDiff', () => {
         {
           diffRatio: 0.0025000000000000005,
           maxDiffRatio: 0.010000000000000002,
+          engine: { name: 'pixelmatch' },
         },
         'e2e/cypress-image-diff-screenshots/baseline/home.cy-footer.png',
         null,
@@ -167,15 +170,24 @@ describe('fromCypressImageDiff', () => {
       [
         'home.cy-hero',
         'failed',
-        { diffRatio: 0.25, maxDiffRatio: 0.010000000000000002 },
+        {
+          diffRatio: 0.25,
+          maxDiffRatio: 0.010000000000000002,
+          engine: { name: 'pixelmatch' },
+        },
         'e2e/cypress-image-diff-screenshots/baseline/home.cy-hero.png',
         'e2e/cypress-image-diff-screenshots/comparison/home.cy-hero.png',
         'e2e/cypress-image-diff-screenshots/diff/home.cy-hero.png',
       ],
     ]);
+    // the report names one browser for the whole run
+    expect(manifest.target).toEqual({
+      os: { name: process.platform },
+      browser: { name: 'chrome', version: '130' },
+    });
     expect(manifest.entries[1]).toMatchObject({
       message: 'Image difference 0.5 greater than threshold 0.1',
-      platform: { browser: { name: 'chrome', version: '130' } },
+      renderer: { backend: 'native', browser: 'chrome' },
       images: {
         baseline: { width: 4, height: 4 },
         actual: { width: 4, height: 4 },
@@ -220,14 +232,15 @@ describe('fromCypressImageDiff', () => {
     expect(manifest.entries[0]).toMatchObject({
       name: 'new',
       status: 'missing-baseline',
-      test: { filePath: '' },
+      test: undefined,
       images: {
         baseline: { path: 'shots/baseline/new.png' },
         actual: { path: 'shots/comparison/new.png' },
         diff: { path: null },
       },
     });
-    expect(manifest.entries[0].platform).toBeUndefined();
+    expect(manifest.target).toBeUndefined();
+    expect(manifest.entries[0].target).toBeUndefined();
   });
 
   it('rejects other JSON', async () => {

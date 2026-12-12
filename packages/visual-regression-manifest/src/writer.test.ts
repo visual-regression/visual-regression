@@ -126,9 +126,9 @@ describe('ManifestWriter', () => {
     expect(writer.dropTestFile('a.spec.ts')).toBe(true);
     expect(read().entries).toEqual([]);
 
-    writer.header.runner.browser = { name: 'chrome' };
+    writer.header.target = { browser: { name: 'chrome' } };
     writer.write();
-    expect(read().runner.browser).toEqual({ name: 'chrome' });
+    expect(read().target).toEqual({ browser: { name: 'chrome' } });
 
     writer.record({
       actualPath: 'b.png',

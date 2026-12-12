@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { ManifestBuilder, type ManifestHeaderInput } from '../builder';
+import {
+  detectHost,
+  ManifestBuilder,
+  type ManifestHeaderInput,
+} from '../builder';
 import { resolveInProject, toPosix } from '../paths';
 import { readPngSize } from '../png';
 import type { Manifest, ManifestRunner, ManifestStatus } from '../types';
@@ -101,9 +105,14 @@ export const fromLostPixel = ({
         ? (JSON.parse(fs.readFileSync(metaFile, 'utf8')) as LostPixelMeta)
         : undefined;
 
+  const host = header.host ?? detectHost();
   const builder = new ManifestBuilder({
     ...header,
+    host,
     runner: runner ?? { name: 'lost-pixel' },
+    // Lost Pixel drives its browsers on the machine it runs on, which is
+    // taken to be this one
+    target: { os: { name: host.os.name }, ...header.target },
     extra:
       baselinesWithoutShot.length > 0
         ? {
@@ -112,7 +121,6 @@ export const fromLostPixel = ({
           }
         : extra,
   });
-  const hostPlatform = builder.header.platform.osPlatform;
 
   for (const rel of currentFiles) {
     const stem = rel.replace(/\.[^./]+$/, '');
@@ -164,9 +172,7 @@ export const fromLostPixel = ({
       actualSize,
       // the breakpoint and browser labels tell shots of one page apart
       variant: labels.length > 0 ? labels.join('|') : undefined,
-      platform: browserName
-        ? { osPlatform: hostPlatform, browser: { name: browserName } }
-        : undefined,
+      target: browserName ? { browser: { name: browserName } } : undefined,
       extra: result && { lostPixel: result },
     });
   }

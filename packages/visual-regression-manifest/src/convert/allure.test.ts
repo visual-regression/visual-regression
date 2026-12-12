@@ -398,12 +398,23 @@ describe('toAllureResults', () => {
     expect(resultsOf(toAllureResults(run)).map((r) => r.uuid)).toEqual(uuids);
   });
 
-  it('writes an entry with no test, no platform and no time', async () => {
+  it('takes the browser, the OS and the viewport from the run when the entry states none', async () => {
     const { manifest: run } = await project([
+      entry({ target: { viewport: { width: 390, height: 844 } } }),
+    ]);
+    const [result] = resultsOf(toAllureResults(run));
+    expect(result.parameters?.slice(0, 3)).toEqual([
+      { name: 'browser', value: 'electron 130', excluded: true },
+      { name: 'os', value: 'linux', excluded: true },
+      { name: 'viewport', value: '390x844', excluded: true },
+    ]);
+  });
+
+  it('writes an entry with no test, no target, no runner and no time', async () => {
+    const { manifest: withTarget } = await project([
       entry({
-        test: { filePath: '', titlePath: [], retry: 0 },
-        platform: undefined,
-        viewport: undefined,
+        test: undefined,
+        target: undefined,
         recordedAt: 'not a date',
         comparison: {
           diffRatio: 0.5,
@@ -412,13 +423,13 @@ describe('toAllureResults', () => {
         },
       }),
     ]);
+    const run = { ...withTarget, target: undefined, runner: undefined };
     const [result] = resultsOf(toAllureResults(run));
     expect(result.fullName).toBe('home_#0');
     expect(result.titlePath).toEqual([]);
     expect(result).not.toHaveProperty('start');
     expect(result).not.toHaveProperty('stop');
     expect(result.labels).toEqual([
-      { name: 'framework', value: 'cypress' },
       { name: 'tag', value: 'visual' },
       { name: ALLURE_STATUS_LABEL, value: 'failed' },
     ]);
@@ -474,7 +485,7 @@ describe('writeAllureResults', () => {
         status,
         comparison,
         variant,
-        titlePath: test.titlePath,
+        titlePath: test?.titlePath,
       })),
     ).toEqual([
       {
@@ -635,7 +646,8 @@ describe('fromAllureResults', () => {
     const run = fromAllureResults({ projectRoot: root, ci: null });
 
     expect(validateManifest(run)).toEqual([]);
-    expect(run.runner).toEqual({ name: 'allure' });
+    // no `framework` label: nothing says what ran the tests
+    expect(run.runner).toBeUndefined();
     expect(
       Object.fromEntries(run.entries.map((e) => [e.name, e.status])),
     ).toEqual({
@@ -786,7 +798,7 @@ describe('fromAllureResults', () => {
     const run = fromAllureResults({ projectRoot: root, ci: null });
 
     expect(
-      run.entries.map((e) => [e.variant, e.test.retry, e.extra?.allure.uuid]),
+      run.entries.map((e) => [e.variant, e.test?.retry, e.extra?.allure.uuid]),
     ).toEqual(
       expect.arrayContaining([
         ['chromium', 1, 'second'],
@@ -905,7 +917,7 @@ describe('fromAllureResults', () => {
 
     expect(validateManifest(run)).toEqual([]);
     // every result is a test of its own: none has a history id or a full name
-    expect(run.entries.map((e) => e.test.titlePath[0]).sort()).toEqual([
+    expect(run.entries.map((e) => e.test?.titlePath[0]).sort()).toEqual([
       'colors',
       'labels object',
       'null label',
@@ -915,13 +927,13 @@ describe('fromAllureResults', () => {
       'steps string',
     ]);
     const entryOf = (title: string) =>
-      must(run.entries.find((e) => e.test.titlePath[0] === title));
+      must(run.entries.find((e) => e.test?.titlePath[0] === title));
     expect(entryOf('number parameter').comparison.diffRatio).toBe(0.5);
     expect(entryOf('number parameter').variant).toBeUndefined();
     expect(entryOf('odd times').duration).toBeUndefined();
     expect(entryOf('odd names')).toMatchObject({
       name: 'odd names',
-      message: '',
+      message: undefined,
     });
     expect(entryOf('colors').message).toBe('red');
   });

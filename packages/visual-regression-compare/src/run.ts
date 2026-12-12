@@ -18,17 +18,13 @@ import { parseReporters } from './reporters';
 
 type Out = { log(line: string): void; error(line: string): void };
 
-const platformOf = (spec: string | undefined) => {
+const targetOf = (spec: string | undefined) => {
   if (!spec) return undefined;
-  const [osPlatform, browser] = spec.split('/');
-  return { osPlatform, ...(browser && { browser: { name: browser } }) };
+  const [os, browser] = spec.split('/');
+  return { os: { name: os }, ...(browser && { browser: { name: browser } }) };
 };
 
-const compare = async (
-  options: CompareCliOptions,
-  version: string,
-  out: Out,
-) => {
+const compare = async (options: CompareCliOptions, out: Out) => {
   const actualDir = path.resolve(options.actualDir);
   const comparer = createComparer({
     engine: options.engine,
@@ -56,9 +52,8 @@ const compare = async (
         path.resolve(options.baselineDir),
         ...(options.diffDir ? [path.resolve(options.diffDir)] : []),
       ]),
-      tool: { name: 'visual-regression-compare', version },
-      runner: { name: options.runner ?? 'visual-regression-compare' },
-      platform: platformOf(options.platform),
+      runner: options.runner ? { name: options.runner } : undefined,
+      target: targetOf(options.target),
       variant: options.variant,
     },
     reporters: parseReporters(options.report),
@@ -133,7 +128,7 @@ export const runCli = async (argv: string[], out: Out): Promise<number> => {
     }
     return command.kind === 'approve'
       ? approveCommand(command.options, out)
-      : await compare(command.options, version, out);
+      : await compare(command.options, out);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     out.error(

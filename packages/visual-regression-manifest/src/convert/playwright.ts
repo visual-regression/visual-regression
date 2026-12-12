@@ -8,7 +8,7 @@ import type {
   Manifest,
   ManifestBrowser,
   ManifestCi,
-  ManifestPlatform,
+  ManifestHost,
   ManifestStatus,
   ManifestTool,
 } from '../types';
@@ -80,18 +80,23 @@ export type FromPlaywrightReportOptions = ComparisonLimitOptions & {
   snapshotDir?: string;
   /** The OS the tests ran on (`{snapshotSuffix}` / `{platform}` of the template); defaults to this machine's. */
   platform?: string;
-  /** Browser per Playwright project name, for the entries' `platform.browser`; defaults to the project name. */
+  /** Browser per Playwright project name, for the entries' `target.browser`; defaults to the project name. */
   browsers?: Record<string, ManifestBrowser>;
-  /** Run-level `platform`; defaults to this machine's. */
-  hostPlatform?: ManifestPlatform;
+  /**
+   * Run-level `host`; defaults to this machine's.
+   */
+  host?: ManifestHost;
   /** `null` for "not on CI"; when absent, detected from `env`. */
   ci?: ManifestCi | null;
   env?: EnvLike;
   /** Recorded as the manifest's `tool`; defaults to this library. */
   tool?: ManifestTool;
-  options?: Record<string, unknown>;
   createdAt?: string;
 };
+
+// `toHaveScreenshot` compares with the pixelmatch build Playwright bundles,
+// which has no version of its own in the report
+const PIXELMATCH = { name: 'pixelmatch' };
 
 export const DEFAULT_SNAPSHOT_PATH_TEMPLATE =
   '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-projectName}{-snapshotSuffix}{ext}';
@@ -242,12 +247,12 @@ export const fromPlaywrightReport = (
     runner: {
       name: 'playwright',
       version: report.config?.version,
-      mode: 'run',
-      projects: projects.map((p) => p.name ?? ''),
+      extra: { playwright: { projects: projects.map((p) => p.name ?? '') } },
     },
     tool: opts.tool,
-    options: opts.options,
-    platform: opts.hostPlatform,
+    host: opts.host,
+    // the OS is one for the run; the browser is each project's
+    target: { os: { name: snapshotSuffix } },
     ci: opts.ci,
     env: opts.env,
     createdAt: opts.createdAt,
@@ -305,7 +310,7 @@ export const fromPlaywrightReport = (
           name: path.posix.basename(baselinePath, group.ext),
           testFile: testFileAbs,
           titlePath,
-          retry: result.retry ?? 0,
+          retry: result.retry,
           status,
           diffRatio: ratio ? Number(ratio[2]) : 0,
           // the report does not carry the limits: `maxDiffPixelRatio` and
@@ -319,11 +324,12 @@ export const fromPlaywrightReport = (
             },
             actualSize ?? baselineSize,
           ),
+          engine: PIXELMATCH,
           baselineWritten: status === 'created',
-          message: message.split('\n')[0]?.trim() ?? '',
+          message: message.split('\n')[0]?.trim() || undefined,
           baselineSize,
           actualSize,
-          platform: browser && { osPlatform: snapshotSuffix, browser },
+          target: browser && { browser },
           recordedAt: result.startTime,
         });
       }
@@ -347,7 +353,7 @@ export const fromPlaywrightReport = (
             name: path.posix.basename(baselinePath, ext),
             testFile: testFileAbs,
             titlePath,
-            retry: result.retry ?? 0,
+            retry: result.retry,
             status: 'missing-baseline',
             diffRatio: 0,
             ...entryLimits(
@@ -359,8 +365,8 @@ export const fromPlaywrightReport = (
               },
               undefined,
             ),
-            message: message.split('\n')[0]?.trim() ?? '',
-            platform: browser && { osPlatform: snapshotSuffix, browser },
+            message: message.split('\n')[0]?.trim() || undefined,
+            target: browser && { browser },
             recordedAt: result.startTime,
           });
         }

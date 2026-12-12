@@ -62,7 +62,7 @@ describe('fromVitestScreenshots', () => {
               path: `.vitest/attachments/tests/box.test.ts/box-b-diff-${suffix}.png`,
             },
           },
-          platform: { osPlatform: os, browser: { name: browser } },
+          target: { os: { name: os }, browser: { name: browser } },
         });
         const missing = must(
           manifest.entries.find((e) => e.name === `box-c-${suffix}`),
@@ -159,9 +159,9 @@ describe('fromVitestScreenshots', () => {
       manifest.entries.map((e) => [
         e.name,
         e.status,
-        e.test.filePath,
+        e.test?.filePath,
         e.images.actual.path,
-        e.platform,
+        e.target,
       ]),
     ).toEqual([
       [

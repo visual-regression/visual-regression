@@ -42,7 +42,7 @@ describe('fromJestImageSnapshots', () => {
             },
           },
           comparison: { maxDiffRatio: 0.02 },
-          test: { filePath: '' },
+          test: undefined,
         });
         // the default identifier's `-snap` is not part of the name
         expect(manifest.entries.map((e) => e.name)).toContain(

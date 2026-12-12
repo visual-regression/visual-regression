@@ -11,6 +11,7 @@ import {
   toProjectRelative,
 } from '../paths';
 import { readPngSize } from '../png';
+import { effectiveTarget } from '../target';
 import type {
   Manifest,
   ManifestEntry,
@@ -132,17 +133,25 @@ const epoch = (iso: string) => {
 
 const IMAGE_ROLES = ['baseline', 'actual', 'diff'] as const;
 
-const toAllureParameters = (entry: ManifestEntry): AllureParameter[] => {
-  const { comparison, platform, viewport, variant } = entry;
-  const browser = platform?.browser;
+const toAllureParameters = (
+  entry: ManifestEntry,
+  manifest: Manifest,
+): AllureParameter[] => {
+  const { comparison, variant } = entry;
+  const { browser, os, viewport } = effectiveTarget(entry, manifest) ?? {};
   // only the variant tells two runs of one screenshot apart; the rest describes this run
   const described: [string, string | number | undefined][] = [
     [
       'browser',
       browser && [browser.name, browser.version].filter(Boolean).join(' '),
     ],
-    ['os', platform?.osPlatform || undefined],
-    ['viewport', viewport && `${viewport.width}x${viewport.height}`],
+    ['os', os?.name || undefined],
+    [
+      'viewport',
+      viewport?.width !== undefined && viewport.height !== undefined
+        ? `${viewport.width}x${viewport.height}`
+        : undefined,
+    ],
     ['diffRatio', comparison.diffRatio],
     ['maxDiffRatio', comparison.maxDiffRatio],
     ['colorThreshold', comparison.colorThreshold],
@@ -161,9 +170,12 @@ const toAllureLabels = (
   manifest: Manifest,
 ): AllureLabel[] => {
   // the screenshot is the test here, so its test file and titles are the suites above it
-  const suites = [entry.test.filePath, ...entry.test.titlePath].filter(Boolean);
+  const suites = [
+    entry.test?.filePath,
+    ...(entry.test?.titlePath ?? []),
+  ].filter(Boolean);
   const labels: [string, string | undefined][] = [
-    ['framework', manifest.runner.name],
+    ['framework', manifest.runner?.name],
     ['parentSuite', suites[0]],
     ['suite', suites[1]],
     ['subSuite', suites.slice(2).join(' > ') || undefined],
@@ -226,11 +238,14 @@ function* allureResultsOf(
       }
     };
 
-    const key = entryKey(entry);
-    let identity = `${key}\u0000${entry.test.retry}`;
+    const key = entryKey(entry, manifest);
+    const filePath = entry.test?.filePath ?? '';
+    const titlePath = entry.test?.titlePath ?? [];
+    const retry = entry.test?.retry ?? 0;
+    let identity = `${key}\u0000${retry}`;
     // two entries of one identity would write one file; keep both
     for (let n = 2; seen.has(identity); n++) {
-      identity = `${key}\u0000${entry.test.retry}\u0000${n}`;
+      identity = `${key}\u0000${retry}\u0000${n}`;
     }
     seen.add(identity);
     const uuid = uuidFrom(sha256(identity));
@@ -318,24 +333,19 @@ function* allureResultsOf(
       uuid,
       historyId: sha256(key).slice(0, 32),
       testCaseId: sha256(
-        [entry.test.filePath, ...entry.test.titlePath, entry.name].join(
-          '\u0000',
-        ),
+        [filePath, ...titlePath, entry.name].join('\u0000'),
       ).slice(0, 32),
       name: entry.name,
-      fullName: [
-        entry.test.filePath,
-        [...entry.test.titlePath, entry.name].join(' '),
-      ]
+      fullName: [filePath, [...titlePath, entry.name].join(' ')]
         .filter(Boolean)
         .join('#'),
-      titlePath: [entry.test.filePath, ...entry.test.titlePath].filter(Boolean),
+      titlePath: [filePath, ...titlePath].filter(Boolean),
       status: toAllureStatus(entry.status),
       statusDetails: entry.message ? { message: entry.message } : {},
       stage: 'finished',
       steps: [],
       attachments,
-      parameters: toAllureParameters(entry),
+      parameters: toAllureParameters(entry, manifest),
       labels: toAllureLabels(entry, manifest),
       links: [],
       start:
@@ -396,7 +406,7 @@ export const writeAllureResults = (
 
 export type FromAllureResultsOptions = Omit<ManifestHeaderInput, 'runner'> &
   ComparisonLimitOptions & {
-    /** Recorded as `runner`; defaults to the `framework` label of the results, else `{ name: 'allure' }`. */
+    /** Recorded as `runner`; defaults to the `framework` label of the results, and to none without one. */
     runner?: ManifestRunner;
     /** The Allure results folder, relative to `projectRoot`; defaults to `allure-results`. */
     resultsDir?: string;
@@ -664,13 +674,12 @@ export const fromAllureResults = ({
     // that ran once under another parameter (a second browser) from being dropped
     .sort((a, b) => b.retry - a.retry);
 
+  const framework = last
+    .map(({ result }) => labelOf(result, 'framework'))
+    .find(Boolean);
   const builder = new ManifestBuilder({
     ...header,
-    runner: runner ?? {
-      name:
-        last.map(({ result }) => labelOf(result, 'framework')).find(Boolean) ??
-        'allure',
-    },
+    runner: runner ?? (framework ? { name: framework } : undefined),
   });
 
   for (const { result, retry } of last) {
@@ -750,7 +759,7 @@ export const fromAllureResults = ({
           },
           actualSize ?? baselineSize,
         ),
-        message: result.message,
+        message: result.message || undefined,
         baselineSize,
         actualSize,
         variant: variantOf(result),

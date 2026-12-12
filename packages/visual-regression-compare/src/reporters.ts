@@ -25,7 +25,9 @@ export const consoleReporter = (
 ): Reporter => ({
   onEntry(entry) {
     const note =
-      entry.status === 'passed' ? '' : ` ${entry.status}: ${entry.message}`;
+      entry.status === 'passed'
+        ? ''
+        : ` ${entry.status}${entry.message ? `: ${entry.message}` : ''}`;
     log(`${MARK[entry.status]} ${entry.name}${note}`);
   },
   onEnd({ summary }) {
@@ -62,7 +64,7 @@ export const summaryMarkdown = ({ summary, entries }: Manifest) => {
     lines.push('', '| Screenshot | Status | Details |', '| --- | --- | --- |');
     for (const entry of open) {
       lines.push(
-        `| ${cell(entry.name)} | ${entry.status} | ${cell(entry.message)} |`,
+        `| ${cell(entry.name)} | ${entry.status} | ${cell(entry.message ?? '')} |`,
       );
     }
   }

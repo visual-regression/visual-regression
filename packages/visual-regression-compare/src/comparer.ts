@@ -222,9 +222,6 @@ export const createComparer = (options: ComparerOptions) => {
           actual: where(call.actual),
           diff: where(call.diff),
         },
-        imagesDir: input.files
-          ? path.relative(projectRoot, path.dirname(input.files.baseline))
-          : path.relative(projectRoot, where({ kind: 'baseline', path: '' })),
         defaults: options.manifest,
       }),
     );

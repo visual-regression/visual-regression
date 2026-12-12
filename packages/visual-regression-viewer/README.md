@@ -148,7 +148,7 @@ The data has this shape (every image URL is relative to the page and `null` when
   "title": "Visual regression viewer",
   "manifests": 2, // files merged
   "tool": { "name": "…", "version": "…" },
-  "runner": { "name": "…", "version": "…" },
+  "runner": { "name": "…", "version": "…" }, // left out when the manifests name none
   "counts": {
     "failed": 1,
     "passed": 40,
@@ -168,9 +168,9 @@ The data has this shape (every image URL is relative to the page and `null` when
         "filePath": "e2e/checkout.cy.ts",
         "titlePath": ["checkout", "renders"],
         "retry": 0,
-      },
-      "platform": "linux / chrome", // '' when unknown
-      "viewport": { "width": 1000, "height": 660 },
+      }, // left out when the manifest names no test
+      "target": "linux / chrome", // the entry's effective target as a label, '' when unknown
+      "viewport": { "width": 1000, "height": 660 }, // of the effective target, in CSS pixels
       "message": "…",
       "source": "visual-regression-manifest.json", // the manifest the entry came from
       "comparison": {
@@ -178,6 +178,7 @@ The data has this shape (every image URL is relative to the page and `null` when
         "maxDiffRatio": 0.01,
         "colorThreshold": 0.1,
         "colorMetric": "yiq",
+        "engine": { "name": "pixelmatch", "version": "7.1.0" },
       },
       "images": {
         "baseline": "shots/checkout.png",

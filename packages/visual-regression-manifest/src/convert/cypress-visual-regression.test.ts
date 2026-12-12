@@ -92,7 +92,7 @@ describe('fromCypressVisualRegression', () => {
       manifest.entries.map((e) => [
         e.name,
         e.status,
-        e.test.filePath,
+        e.test?.filePath,
         e.images.baseline.path,
       ]),
     ).toEqual([
@@ -132,7 +132,7 @@ describe('fromCypressVisualRegression', () => {
       manifest.entries.map((e) => [
         e.name,
         e.status,
-        e.test.filePath,
+        e.test?.filePath,
         e.images.baseline.path,
         e.images.actual.path,
         e.images.diff.path,
@@ -182,7 +182,13 @@ describe('fromCypressVisualRegression', () => {
     expect(
       fromCypressVisualRegression({ ...custom, generateDiff: 'always' })
         .entries[0],
-    ).toMatchObject({ name: 'x', status: 'failed', test: { filePath: '' } });
+    ).toMatchObject({
+      name: 'x',
+      status: 'failed',
+      // a screenshot directly in the base folder has no spec to name
+      test: undefined,
+      comparison: { engine: { name: 'pixelmatch' } },
+    });
     expect(
       fromCypressVisualRegression({ ...custom, generateDiff: 'never' })
         .entries[0],

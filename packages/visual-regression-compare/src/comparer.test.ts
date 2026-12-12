@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { createRequire } from 'module';
 import path from 'path';
 import tmp from 'tmp-promise';
 import {
@@ -9,7 +10,12 @@ import {
   it,
   onTestFinished,
 } from 'vitest';
-import { ManifestWriter, isManifest } from 'visual-regression-manifest';
+import {
+  ManifestWriter,
+  effectiveTarget,
+  isManifest,
+  validateManifest,
+} from 'visual-regression-manifest';
 import { Comparer, createComparer, type ComparerOptions } from './comparer';
 import { pixelmatchEngine } from './engines';
 import { englishMessages } from './messages';
@@ -17,6 +23,12 @@ import { decodePng } from './image';
 import { fsStore } from './store';
 import { makePng } from './test-utils';
 import type { Plugin, Reporter } from './types';
+
+const installedPixelmatch = (
+  createRequire(import.meta.url)('pixelmatch/package.json') as {
+    version: string;
+  }
+).version;
 
 let dir: tmp.DirectoryResult;
 const comparers: Comparer[] = [];
@@ -85,9 +97,15 @@ describe('compareImage', () => {
       diff: { path: 'out/a.diff.png' },
     });
     expect(entry.extra?.visualRegressionCompare).toMatchObject({
-      engine: 'pixelmatch',
       diffPixels: 5,
     });
+    // the engine that compared, with the version that is installed
+    expect(entry.comparison.engine).toEqual({
+      name: 'pixelmatch',
+      version: installedPixelmatch,
+    });
+    // nothing besides the defaults was passed to it
+    expect(entry.comparison).not.toHaveProperty('options');
     expect(entry.message).toBe('5 pixels (5%) differ; the limit is 0%.');
   });
 
@@ -255,29 +273,71 @@ describe('compareImage', () => {
 
   it('records the metadata of the input', async () => {
     put('base/a.png', makePng(4, 4));
-    const entry = await make({
+    const comparer = make({
       manifest: {
         projectRoot: dir.path,
         variant: 'default',
-        platform: { osPlatform: 'linux' },
+        target: { os: { name: 'linux' }, viewport: { width: 8, height: 8 } },
       },
-    }).compareImage({
+    });
+    const entry = await comparer.compareImage({
       name: 'a',
       actual: makePng(4, 4),
       test: { filePath: 'e2e/a.spec.ts', titlePath: ['a', 'b'], retry: 0 },
-      viewport: { width: 4, height: 4 },
+      target: { viewport: { width: 4, height: 4 } },
       extra: { storybook: { id: 'x' } },
       duration: 7,
     });
     expect(entry).toMatchObject({
       test: { filePath: 'e2e/a.spec.ts', titlePath: ['a', 'b'] },
       variant: 'default',
-      platform: { osPlatform: 'linux' },
-      viewport: { width: 4, height: 4 },
+      // only what the input states: the rest is the run's
+      target: { viewport: { width: 4, height: 4 } },
       duration: 7,
       extra: { storybook: { id: 'x' } },
-      options: { imagesPath: 'base/{name}.png', maxDiffRatio: 0 },
     });
+    const manifest = await comparer.close();
+    expect(manifest.target).toEqual({
+      os: { name: 'linux' },
+      viewport: { width: 8, height: 8 },
+    });
+    expect(effectiveTarget(entry, manifest)).toEqual({
+      os: { name: 'linux' },
+      viewport: { width: 4, height: 4 },
+    });
+  });
+
+  it('records its settings as the configuration of the tool, and a runner only when told one', async () => {
+    put('base/a.png', makePng(4, 4));
+    const own = make({ limits: { maxDiffRatio: 0.2 }, update: 'all' });
+    await own.compareImage({ name: 'a', actual: makePng(4, 4) });
+    const manifest = await own.close();
+    expect(manifest.tool).toEqual({
+      name: 'visual-regression-compare',
+      version: expect.any(String),
+      config: {
+        engine: 'pixelmatch',
+        engineOptions: {},
+        limits: { maxDiffRatio: 0.2 },
+        onMissingBaseline: 'fail',
+        onSizeMismatch: 'fail',
+        update: 'all',
+      },
+    });
+    expect(manifest).not.toHaveProperty('runner');
+    expect(manifest).not.toHaveProperty('target');
+    expect(validateManifest(manifest)).toEqual([]);
+
+    const told = make({
+      manifest: {
+        projectRoot: dir.path,
+        runner: { name: 'my-runner' },
+        tool: { name: 'my-plugin' },
+      },
+    });
+    const other = await told.close();
+    expect(other.runner).toEqual({ name: 'my-runner' });
+    expect(other.tool).toEqual({ name: 'my-plugin' });
   });
 
   it('sanitizes the name into a safe path', async () => {
@@ -530,8 +590,9 @@ describe('per-call options', () => {
       actual: makePng(10, 10),
       options: { engineOptions: { includeAA: true } },
     });
-    expect(entry.extra?.visualRegressionCompare).toMatchObject({
-      engine: 'pixelmatch',
+    expect(entry.comparison).toMatchObject({
+      engine: { name: 'pixelmatch' },
+      options: { includeAA: true },
     });
   });
 
@@ -692,18 +753,10 @@ describe('manifest ownership', () => {
       tool: { name: 'my-tool' },
     });
     const comparer = make({ manifest: { writer } });
-    const options = {
-      imagesPath: '{spec_path}/__image_snapshots__',
-      maxDiffRatio: 0.01,
-      diffConfig: { threshold: 0.1 },
-      createMissingImages: false,
-      updateImages: false,
-    };
     const entry = await comparer.compareImage({
       name: 'a',
       actual: makePng(10, 10),
       entry: {
-        options,
         renderer: { backend: 'docker', name: 'chromium' },
         attachments: [
           { name: 'trace', contentType: 'application/zip', path: 'a.zip' },
@@ -711,7 +764,6 @@ describe('manifest ownership', () => {
       },
     });
     expect(comparer.writer).toBe(writer);
-    expect(entry.options).toEqual(options);
     expect(entry.renderer).toMatchObject({ backend: 'docker' });
     await comparer.close();
     expect(

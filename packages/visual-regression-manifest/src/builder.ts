@@ -15,26 +15,24 @@ import {
   toProjectRelative,
 } from './paths';
 import { summarize } from './summary';
+import { effectiveTarget } from './target';
 import type {
   Manifest,
   ManifestAttachment,
   ManifestCi,
   ManifestColorMetric,
+  ManifestEngine,
   ManifestEntry,
-  ManifestEntryOptions,
-  ManifestEntryPlatform,
   ManifestExtra,
   ManifestHashes,
   ManifestHeader,
-  ManifestPlatform,
+  ManifestHost,
   ManifestRenderer,
   ManifestRunner,
   ManifestStatus,
   ManifestSubject,
-  ManifestTool,
-  ManifestUpload,
   ManifestTarget,
-  ManifestViewport,
+  ManifestTool,
 } from './types';
 
 export type ImageSize = { width: number; height: number };
@@ -47,20 +45,27 @@ export const DEFAULT_TOOL: ManifestTool = {
 export type ManifestHeaderInput = {
   /** Absolute path every relative path in the manifest resolves against. */
   projectRoot: string;
-  runner: ManifestRunner;
-  /** What writes the manifest (your plugin, with its version); defaults to this library. */
+  /**
+   * What runs the tests; leave it out when no test runner is involved.
+   */
+  runner?: ManifestRunner;
+  /**
+   * What writes the manifest (your plugin, with its version and, under
+   * `config`, its configuration); defaults to this library.
+   */
   tool?: ManifestTool;
-  /** Global tool options as configured. */
-  options?: Record<string, unknown>;
   /** Defaults to the machine this runs on. */
-  platform?: ManifestPlatform;
+  host?: ManifestHost;
+  /**
+   * What the screenshots are pictures of: the default for every entry.
+   */
+  target?: ManifestTarget;
   /** `null` means "not on CI"; when absent, detected from `env`. */
   ci?: ManifestCi | null;
   /** Environment to detect CI from; defaults to `process.env`. */
   env?: EnvLike;
   /** ISO 8601; defaults to now. */
   createdAt?: string;
-  upload?: ManifestUpload;
   extra?: ManifestExtra;
 };
 
@@ -84,11 +89,21 @@ export type ManifestEntryInput = {
   /** Per-pixel color tolerance; needs `colorMetric`. */
   colorThreshold?: number;
   colorMetric?: ManifestColorMetric;
+  /**
+   * The diff engine that measured `diffRatio`; leave it out unless you know it for certain.
+   */
+  engine?: ManifestEngine;
+  /**
+   * The settings the engine ran with, recorded as `comparison.options`.
+   */
+  engineOptions?: Record<string, unknown>;
   baselineWritten?: boolean;
   message?: string;
   baselineSize?: ImageSize;
   actualSize?: ImageSize;
-  platform?: ManifestEntryPlatform;
+  /**
+   * What this screenshot is a picture of, where it differs from the header's `target`.
+   */
   target?: ManifestTarget;
   /** Tells entries of the same screenshot name apart when manifests get merged. */
   variant?: string;
@@ -96,9 +111,9 @@ export type ManifestEntryInput = {
   extra?: ManifestExtra;
   /** Provenance of the baseline image, e.g. a `design` namespace for a design-software export. */
   baselineExtra?: ManifestExtra;
-  viewport?: ManifestViewport;
-  options?: ManifestEntryOptions;
-  /** Defaults to a `native` renderer derived from `platform.browser`. */
+  /**
+   * Defaults to a `native` renderer derived from the browser of the target.
+   */
   renderer?: ManifestRenderer;
   /** ISO 8601; defaults to now. */
   recordedAt?: string;
@@ -120,26 +135,27 @@ export type ManifestApproveInput = {
 
 export const now = () => new Date().toISOString();
 
-/** `platform` of the machine this process runs on. */
-export const hostPlatform = (): ManifestPlatform => ({
-  osPlatform: process.platform,
+/**
+ * `host` of the machine this process runs on.
+ */
+export const detectHost = (): ManifestHost => ({
+  os: { name: process.platform, version: os.version(), release: os.release() },
   arch: process.arch,
-  osRelease: os.release(),
-  osVersion: os.version(),
 });
 
-/** Fills the defaults of a run header: timestamp, host platform, CI detection, this library as the tool, empty options. */
+/**
+ * Fills the defaults of a run header: timestamp, host, CI detection, this library as the tool.
+ */
 export const createManifestHeader = (
   input: ManifestHeaderInput,
 ): ManifestHeader => ({
   createdAt: input.createdAt ?? now(),
   projectRoot: input.projectRoot,
-  platform: input.platform ?? hostPlatform(),
+  host: input.host ?? detectHost(),
   ci: input.ci === undefined ? detectCi(input.env ?? process.env) : input.ci,
   tool: input.tool ?? DEFAULT_TOOL,
-  options: input.options ?? {},
-  runner: input.runner,
-  ...(input.upload && { upload: input.upload }),
+  ...(input.runner && { runner: input.runner }),
+  ...(input.target && { target: input.target }),
   ...(input.extra && { extra: input.extra }),
 });
 
@@ -190,15 +206,17 @@ export const hashesOf = (files: {
   return hashes;
 };
 
-/** A screenshot taken by the runner's own browser: the renderer is that browser. */
+/**
+ * A screenshot taken by the runner's own browser: the renderer is that browser.
+ */
 export const nativeRenderer = (
-  platform: ManifestEntryPlatform | undefined,
+  target: ManifestTarget | undefined,
 ): ManifestRenderer | undefined =>
-  platform?.browser && {
+  target?.browser && {
     backend: 'native',
-    browser: platform.browser.name,
-    ...(platform.browser.version && {
-      browserVersion: platform.browser.version,
+    browser: target.browser.name,
+    ...(target.browser.version && {
+      browserVersion: target.browser.version,
     }),
   };
 
@@ -207,7 +225,8 @@ const sameTitlePath = (a: string[], b: string[]) =>
 
 /** The order entries are written in: by test file, then name. */
 export const compareEntries = (a: ManifestEntry, b: ManifestEntry) =>
-  compareText(a.test.filePath, b.test.filePath) || compareText(a.name, b.name);
+  compareText(a.test?.filePath ?? '', b.test?.filePath ?? '') ||
+  compareText(a.name, b.name);
 
 /**
  * Builds a manifest in memory: one run header plus entries keyed by their
@@ -264,20 +283,28 @@ export class ManifestBuilder {
     const passed = input.status === 'passed';
     const keptActual = passed ? null : actualAbs;
     const keptDiff = passed ? null : diffAbs;
-    const test = {
-      filePath: this.testFile(input.testFile),
-      titlePath: input.titlePath ?? [],
-      retry: input.retry ?? 0,
-    };
+    const filePath = this.testFile(input.testFile);
+    const titlePath = input.titlePath ?? [];
+    // a comparison with neither a file nor a title has no test to speak of
+    const test: ManifestEntry['test'] =
+      filePath || titlePath.length > 0
+        ? {
+            filePath,
+            titlePath,
+            ...(input.retry !== undefined && { retry: input.retry }),
+          }
+        : undefined;
 
     // a retried test regenerates its screenshots from scratch, so entries
     // left by an earlier attempt of the same test are stale
-    // (without a known test identity every entry shares `('', [])`, so
-    // there is nothing to tell attempts of one test from other tests)
-    if (test.retry > 0 && (test.filePath || test.titlePath.length > 0)) {
+    // (without a known test there is nothing to tell attempts of one test
+    // from other tests)
+    const retry = test?.retry ?? 0;
+    if (test && retry > 0) {
       for (const [key, entry] of this.byActualPath) {
         if (
-          entry.test.retry < test.retry &&
+          entry.test &&
+          (entry.test.retry ?? 0) < retry &&
           entry.test.filePath === test.filePath &&
           sameTitlePath(entry.test.titlePath, test.titlePath)
         ) {
@@ -300,6 +327,8 @@ export class ManifestBuilder {
             colorThreshold: input.colorThreshold,
             colorMetric: input.colorMetric,
           }),
+        ...(input.engine && { engine: input.engine }),
+        ...(input.engineOptions && { options: input.engineOptions }),
       },
       images: {
         baseline: {
@@ -322,20 +351,18 @@ export class ManifestBuilder {
       baselineWritten: input.baselineWritten ?? false,
       recordedAt: input.recordedAt ?? now(),
       duration: input.duration,
-      platform: input.platform,
       target: input.target,
       variant: input.variant,
       subject: input.subject,
       extra: input.extra,
-      viewport: input.viewport,
-      options: input.options,
-      renderer: input.renderer ?? nativeRenderer(input.platform),
+      renderer:
+        input.renderer ?? nativeRenderer(effectiveTarget(input, this.header)),
       hashes: hashesOf({
         baseline: baselineAbs,
         actual: keptActual,
         diff: keptDiff,
       }),
-      message: input.message ?? '',
+      message: input.message,
     };
     this.byActualPath.set(actualAbs, entry);
     return entry;
@@ -350,11 +377,11 @@ export class ManifestBuilder {
     const existing = this.byActualPath.get(actualAbs);
     const entry: ManifestEntry = {
       name: existing?.name ?? nameFromImagePath(actualAbs),
-      test: existing?.test ?? {
-        filePath: this.testFile(input.testFile),
-        titlePath: [],
-        retry: 0,
-      },
+      test:
+        existing?.test ??
+        (input.testFile
+          ? { filePath: this.testFile(input.testFile), titlePath: [] }
+          : undefined),
       status: 'approved',
       comparison: existing?.comparison ?? { diffRatio: 0 },
       images: {
@@ -368,13 +395,10 @@ export class ManifestBuilder {
       baselineWritten: true,
       recordedAt: now(),
       attachments: existing?.attachments,
-      platform: existing?.platform,
       target: existing?.target,
       variant: existing?.variant,
       subject: existing?.subject,
       extra: existing?.extra,
-      viewport: existing?.viewport,
-      options: existing?.options,
       renderer: existing?.renderer,
       // the approved `.actual` is the baseline now, so only that file exists
       hashes: hashesOf({
@@ -399,7 +423,7 @@ export class ManifestBuilder {
     const wanted = this.testFile(file);
     let changed = false;
     for (const [key, entry] of this.byActualPath) {
-      if (entry.test.filePath === wanted) {
+      if (entry.test?.filePath === wanted) {
         this.byActualPath.delete(key);
         changed = true;
       }
@@ -426,12 +450,11 @@ export class ManifestBuilder {
       createdAt: this.header.createdAt,
       updatedAt: now(),
       projectRoot: this.header.projectRoot,
-      platform: this.header.platform,
+      host: this.header.host,
       ci: this.header.ci,
       tool: this.header.tool,
-      options: this.header.options,
-      runner: this.header.runner,
-      ...(this.header.upload && { upload: this.header.upload }),
+      ...(this.header.runner && { runner: this.header.runner }),
+      ...(this.header.target && { target: this.header.target }),
       summary: summarize(entries),
       entries,
       ...(this.header.extra && { extra: this.header.extra }),

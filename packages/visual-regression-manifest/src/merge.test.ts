@@ -11,7 +11,7 @@ import {
   entryKey,
   keyHash,
   mergeManifests,
-  platformLabel,
+  targetLabel,
   rendererLabel,
   selectEntries,
   type ManifestSource,
@@ -28,18 +28,18 @@ const source = (m = manifest(), overrides: Partial<Source> = {}): Source => ({
 });
 
 describe('entryKey', () => {
-  it('distinguishes platforms and is stable', () => {
+  it('distinguishes targets and is stable', () => {
     const a = entry();
     const b = entry({
-      platform: {
-        osPlatform: 'darwin',
+      target: {
+        os: { name: 'darwin' },
         browser: { name: 'chrome', version: '1' },
       },
     });
     expect(entryKey(a)).not.toBe(entryKey(b));
     expect(keyHash(entryKey(a))).toMatch(/^[0-9a-f]{12}$/);
-    expect(platformLabel(a)).toBe('linux / electron');
-    expect(platformLabel(entry({ platform: undefined }))).toBe('');
+    expect(targetLabel(a)).toBe('linux / electron');
+    expect(targetLabel(entry({ target: undefined }))).toBe('');
   });
 
   it('tells renderers apart, except the native one which is the test browser', () => {
@@ -55,11 +55,53 @@ describe('entryKey', () => {
     expect(entryKey(native)).toBe(entryKey(entry({ renderer: undefined })));
     expect(entryKey(docker)).not.toBe(entryKey(native));
     expect(entryKey(docker)).not.toBe(entryKey(dockerFirefox));
-    expect(platformLabel(native)).toBe('linux / electron');
-    expect(platformLabel(docker)).toBe('linux / electron (docker chromium)');
+    expect(targetLabel(native)).toBe('linux / electron');
+    expect(targetLabel(docker)).toBe('linux / electron (docker chromium)');
     expect(
-      platformLabel(entry({ platform: undefined, renderer: docker.renderer })),
+      targetLabel(entry({ target: undefined, renderer: docker.renderer })),
     ).toBe('docker chromium');
+  });
+});
+
+describe('the run-level target', () => {
+  const bare = entry({ target: undefined, renderer: undefined });
+
+  it('is the default for an entry that states none', () => {
+    const run = {
+      target: { os: { name: 'darwin' }, browser: { name: 'webkit' } },
+    };
+    expect(targetLabel(bare, run)).toBe('darwin / webkit');
+    expect(entryKey(bare, run)).not.toBe(entryKey(bare));
+    expect(entryKey(bare, run)).toBe(
+      entryKey(entry({ target: run.target, renderer: undefined })),
+    );
+  });
+
+  it('gives way per top-level key to what the entry states', () => {
+    const run = {
+      target: { os: { name: 'linux' }, browser: { name: 'chromium' } },
+    };
+    const firefox = entry({
+      target: { browser: { name: 'firefox' } },
+      renderer: undefined,
+    });
+    expect(targetLabel(firefox, run)).toBe('linux / firefox');
+  });
+
+  it('keeps one screenshot of two manifests apart and reports the merged target', () => {
+    const on = (os: string) =>
+      source(manifest([bare], { target: { os: { name: os } } }), {
+        label: os,
+      });
+    const run = mergeManifests([on('linux'), on('darwin')]);
+    expect(run.entries.map((e) => e.target)).toEqual([
+      { os: { name: 'darwin' } },
+      { os: { name: 'linux' } },
+    ]);
+    expect(run.warnings).toEqual([]);
+    expect(
+      selectEntries(run, { names: ['home_#0 (darwin)'] }).entries,
+    ).toHaveLength(1);
   });
 });
 
@@ -73,8 +115,8 @@ describe('mergeManifests', () => {
       [
         entry({
           name: 'about_#0',
-          platform: {
-            osPlatform: 'darwin',
+          target: {
+            os: { name: 'darwin' },
             browser: { name: 'chrome', version: '1' },
           },
         }),
@@ -188,11 +230,11 @@ describe('mergeManifests', () => {
     ).toBeUndefined();
   });
 
-  it('detects two platforms writing the same baseline', () => {
+  it('detects two targets writing the same baseline', () => {
     const linux = entry();
     const mac = entry({
-      platform: {
-        osPlatform: 'darwin',
+      target: {
+        os: { name: 'darwin' },
         browser: { name: 'chrome', version: '1' },
       },
     });
@@ -218,8 +260,8 @@ describe('selectEntries', () => {
         entry({ name: 'about_#0' }),
         entry({
           name: 'about_#0',
-          platform: {
-            osPlatform: 'darwin',
+          target: {
+            os: { name: 'darwin' },
             browser: { name: 'chrome', version: '1' },
           },
         }),
@@ -241,7 +283,7 @@ describe('selectEntries', () => {
     });
   });
 
-  it('selects by name, including the platform-suffixed form', () => {
+  it('selects by name, including the form with the target label', () => {
     const byName = selectEntries(run, { names: ['about_#0', 'nope'] });
     expect(byName.entries).toHaveLength(2);
     expect(byName.unknown).toEqual(['nope']);
@@ -254,7 +296,6 @@ describe('selectEntries', () => {
 describe('producer-chosen variant', () => {
   const base: ManifestEntry = {
     name: 'home',
-    test: { filePath: '', titlePath: [], retry: 0 },
     status: 'passed',
     comparison: { diffRatio: 0 },
     images: {
@@ -264,7 +305,6 @@ describe('producer-chosen variant', () => {
     },
     baselineWritten: false,
     recordedAt: '2026-01-01T00:00:00.000Z',
-    message: '',
   };
 
   it('keeps subject and extra out of the baseline identity', () => {
@@ -277,22 +317,22 @@ describe('producer-chosen variant', () => {
   it('keeps entries of one screenshot on different variants apart', () => {
     const a = {
       ...base,
-      platform: { osPlatform: 'ios' },
+      target: { os: { name: 'ios' } },
       variant: 'iphone-se',
     };
     const b = {
       ...base,
-      platform: { osPlatform: 'ios' },
+      target: { os: { name: 'ios' } },
       variant: 'iphone-16',
     };
     expect(entryKey(a)).not.toBe(entryKey(b));
-    expect(platformLabel(a)).toBe('ios / iphone-se');
+    expect(targetLabel(a)).toBe('ios / iphone-se');
   });
 
   it('falls back to os and browser without a variant, and works without a browser', () => {
-    const entry = { ...base, platform: { osPlatform: 'macos' } };
+    const entry = { ...base, target: { os: { name: 'macos' } } };
     expect(entryKey(entry)).toBe(entryKey({ ...entry }));
-    expect(platformLabel(entry)).toBe('macos');
+    expect(targetLabel(entry)).toBe('macos');
     expect(
       rendererLabel({
         ...entry,

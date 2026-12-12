@@ -59,7 +59,7 @@ export const fromLoki = ({
   currentDir = '.loki/current',
   differenceDir = '.loki/difference',
   configurations = [],
-  diffingEngine = 'pixelmatch',
+  diffingEngine,
   tolerance,
   runner,
   extra,
@@ -102,7 +102,11 @@ export const fromLoki = ({
         : hasDifference
           ? 'failed'
           : 'passed',
-      ...(diffingEngine === 'pixelmatch' && { maxDiffRatio: 0 }),
+      ...((diffingEngine ?? 'pixelmatch') === 'pixelmatch' && {
+        maxDiffRatio: 0,
+      }),
+      // named only when the caller says which one the run used
+      ...(diffingEngine && { engine: { name: diffingEngine } }),
       ...(tolerance !== undefined && {
         colorThreshold: tolerance / 100,
         colorMetric: 'yiq' as const,

@@ -10,6 +10,7 @@ import {
   must,
   realOutput,
 } from '../../__tests__/helpers';
+import { MANIFEST_SPEC_VERSION } from '../constants';
 import { validateManifest } from '../reader';
 import {
   CTRF_SPEC_VERSION,
@@ -79,6 +80,9 @@ describe('toCtrf', () => {
     expect(report.results.tool).toEqual({
       name: '@pixsame/cypress-plugin-visual-regression-diff',
       version: '4.3.0',
+      extra: {
+        visualRegression: { config: { maxDiffThreshold: 0.01 } },
+      },
     });
     expect(report.results.summary).toEqual({
       tests: 2,
@@ -107,7 +111,7 @@ describe('toCtrf', () => {
             runAttempt: '1',
             workspace: '/home/runner/work/r/r',
           },
-          platform: { arch: 'x64' },
+          host: { arch: 'x64' },
         },
       },
     });
@@ -115,8 +119,8 @@ describe('toCtrf', () => {
       visualRegression: {
         specVersion: source.specVersion,
         projectRoot: source.projectRoot,
-        options: source.options,
         runner: source.runner,
+        target: source.target,
       },
     });
 
@@ -177,8 +181,7 @@ describe('toCtrf', () => {
         images: source.entries[0].images,
         baselineWritten: false,
         recordedAt: source.entries[0].recordedAt,
-        platform: source.entries[0].platform,
-        viewport: { width: 1000, height: 660 },
+        target: source.entries[0].target,
         renderer: source.entries[0].renderer,
         hashes: source.entries[0].hashes,
       },
@@ -221,9 +224,10 @@ describe('toCtrf', () => {
   it('leaves out what a manifest written outside CI does not have', () => {
     const source = manifest([], {
       ci: null,
-      platform: { osPlatform: 'darwin', arch: 'arm64' },
+      host: { os: { name: 'darwin' } },
       tool: { name: 'my-tool' },
-      upload: { buildId: 'u1', url: 'https://x', level: 'images' },
+      runner: undefined,
+      target: undefined,
       extra: { team: { owner: 'web' } },
     });
     const report = toCtrf(source, { generatedBy: 'custom' });
@@ -232,18 +236,21 @@ describe('toCtrf', () => {
     expect(report).not.toHaveProperty('runId');
     expect(report.results.environment).toEqual({
       osPlatform: 'darwin',
-      extra: { visualRegression: { platform: { arch: 'arm64' } } },
+      extra: { visualRegression: { host: {} } },
     });
+    expect(report.results.tool).toEqual({ name: 'my-tool' });
     expect(report.results.extra).toEqual({
       visualRegression: {
         specVersion: source.specVersion,
         projectRoot: source.projectRoot,
-        options: source.options,
-        runner: source.runner,
-        upload: source.upload,
       },
       team: { owner: 'web' },
     });
+    // and nothing is made up on the way back
+    const back = fromCtrf(report);
+    expect(back.host).toEqual({ os: { name: 'darwin' } });
+    expect(back).not.toHaveProperty('runner');
+    expect(back).not.toHaveProperty('target');
   });
 
   it("turns a numeric build number into CTRF's integer and keeps the rest in extra", () => {
@@ -292,9 +299,25 @@ describe('fromCtrf', () => {
           },
           hashes: { actual: '1'.repeat(64) },
           renderer: undefined,
-          platform: undefined,
-          viewport: undefined,
+          target: undefined,
         }),
+        // an entry that states only what a writer must
+        {
+          name: 'bare',
+          status: 'passed',
+          comparison: {
+            diffRatio: 0,
+            engine: { name: 'pixelmatch', version: '8.0.0' },
+            options: { threshold: 0.1 },
+          },
+          images: {
+            baseline: { path: 'shots/bare.png' },
+            actual: { path: null },
+            diff: { path: null },
+          },
+          baselineWritten: false,
+          recordedAt: '2026-09-22T10:00:00.000Z',
+        },
       ],
       { extra: { team: { owner: 'web' } } },
     );
@@ -303,7 +326,7 @@ describe('fromCtrf', () => {
     expect(back).toEqual({
       ...source,
       // sorted by test file, then name
-      entries: [source.entries[1], source.entries[0]],
+      entries: [source.entries[2], source.entries[1], source.entries[0]],
       summary: source.summary,
     });
   });
@@ -313,6 +336,17 @@ describe('fromCtrf', () => {
     expect(() =>
       fromCtrf({ reportFormat: 'CTRF', results: { tests: [] } } as never),
     ).toThrow(/pass `projectRoot`/);
+  });
+
+  it('refuses a report that carries a manifest of another format version', () => {
+    const report = toCtrf(manifest());
+    const extra = report.results.extra as {
+      visualRegression: { specVersion: string };
+    };
+    extra.visualRegression.specVersion = '1.0.0-beta.1';
+    expect(() => fromCtrf(report)).toThrow(
+      `Cannot convert the CTRF report: the manifest has the format version 1.0.0-beta.1, a pre-release, and this reader is for ${MANIFEST_SPEC_VERSION}`,
+    );
   });
 
   // captured by examples/converters/playwright: playwright-ctrf-json-reporter's
@@ -423,7 +457,7 @@ describe('fromCtrf', () => {
     expect(kept.images.baseline.path).toBe('shots/base.png');
     expect(kept.images.actual.path).toBeNull();
     expect(kept.attachments).toBeUndefined();
-    expect(kept.test.filePath).toBe('');
+    expect(kept.test).toBeUndefined();
     expect(JSON.stringify(converted)).not.toContain('..');
     expect(warnings).toHaveLength(5);
     expect(warnings.join('\n')).toMatch(/outside the project root/);
@@ -513,7 +547,7 @@ describe('fromCtrf', () => {
       projectRoot: '/p',
       createdAt: '2023-11-14T22:13:20.000Z',
       updatedAt: '2023-11-14T22:14:20.000Z',
-      platform: { osPlatform: 'linux', arch: '' },
+      host: { os: { name: 'linux' } },
       ci: {
         provider: null,
         buildId: '9',
@@ -521,13 +555,13 @@ describe('fromCtrf', () => {
         repositoryName: 'o/r',
       },
       tool: { name: 'some-reporter', version: '2' },
-      runner: { name: 'some-reporter' },
+      // CTRF's `tool` is what ran the tests
+      runner: { name: 'some-reporter', version: '2' },
       summary: { entries: 2, failed: 1, missingBaseline: 1, needsHuman: 2 },
     });
     expect(converted.entries).toEqual([
       {
         name: 'footer',
-        test: { filePath: '', titlePath: [], retry: 0 },
         status: 'missing-baseline',
         comparison: { diffRatio: 0 },
         images: {
@@ -537,11 +571,10 @@ describe('fromCtrf', () => {
         },
         baselineWritten: false,
         recordedAt: '2023-11-14T22:14:20.000Z',
-        message: '',
       },
       {
         name: 'header',
-        test: { filePath: 'home.spec.ts', titlePath: ['home'], retry: 0 },
+        test: { filePath: 'home.spec.ts', titlePath: ['home'] },
         status: 'failed',
         comparison: { diffRatio: 0 },
         images: {
@@ -559,8 +592,7 @@ describe('fromCtrf', () => {
         baselineWritten: false,
         recordedAt: '2023-11-14T22:13:50.000Z',
         duration: 50,
-        platform: { osPlatform: '', browser: { name: 'chromium' } },
-        message: '',
+        target: { browser: { name: 'chromium' } },
       },
     ]);
   });
