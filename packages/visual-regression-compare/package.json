@@ -49,7 +49,7 @@
     "del-cli": "8.0.1",
     "esbuild": "0.28.2",
     "tmp-promise": "3.0.3",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vitest": "4.1.12"
   },
   "keywords": [
