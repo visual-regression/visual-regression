@@ -4,7 +4,7 @@ export const info: EngineInfo = {
   id: 'exact',
   name: 'Exact pixels',
   summary:
-    'Every pixel whose red, green, blue or alpha value differs by at least one counts. No tolerance, no anti-aliasing detection: the strictest possible comparison and the reference the other engines are measured against.',
+    'Every pixel whose red, green, blue or alpha value differs by at least one counts. No tolerance, no anti-aliasing detection: the strictest possible comparison and the reference the other algorithms are measured against.',
   options: [
     {
       key: 'tolerance',

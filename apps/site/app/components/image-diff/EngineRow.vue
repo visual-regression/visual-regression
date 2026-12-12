@@ -43,7 +43,7 @@ const setOption = (key: string, value: number | boolean | string) => {
           type="button"
           class="block max-w-full text-left text-sm font-medium text-highlighted hover:text-primary"
           :aria-pressed="selected"
-          :title="`Show the diff of ${info.name} in the viewer`"
+          :title="`Show the diff of ${info.name} in the preview`"
           :disabled="!result"
           @click="emit('select')"
         >
@@ -79,7 +79,7 @@ const setOption = (key: string, value: number | boolean | string) => {
         type="button"
         class="checker block h-10 w-16 overflow-hidden rounded border border-default disabled:opacity-40"
         :disabled="!diffUrl"
-        :aria-label="`Show the diff of ${info.name} in the viewer`"
+        :aria-label="`Show the diff of ${info.name} in the preview`"
         @click="emit('select')"
       >
         <img

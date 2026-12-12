@@ -9,7 +9,7 @@ export const info: EngineInfo = {
     url: 'https://github.com/obartra/ssim',
   },
   summary:
-    'Structural similarity: compares luminance, contrast and structure over sliding windows instead of single pixels, the way a viewer perceives an image. 1 is identical; compression noise barely moves it, a missing element does.',
+    'Structural similarity: compares luminance, contrast and structure over sliding windows instead of single pixels, the way a person perceives an image. 1 is identical; compression noise barely moves it, a missing element does.',
   options: [
     {
       key: 'ssim',

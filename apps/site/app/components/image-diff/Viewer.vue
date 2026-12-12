@@ -128,7 +128,7 @@ const image = 'absolute inset-0 size-full select-none object-fill';
             v-else
             class="absolute inset-0 grid place-items-center text-xs text-muted"
           >
-            This engine drew no diff image
+            This algorithm drew no diff image
           </p>
         </template>
       </div>

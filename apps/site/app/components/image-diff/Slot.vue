@@ -20,7 +20,7 @@ const onPick = () => {
 
 <template>
   <div class="min-w-0">
-    <!-- empty: a drop target; filled: a thin bar above the viewer. The input
+    <!-- empty: a drop target; filled: a thin bar above the preview. The input
          sits inside its label (visually hidden) and the label shows the focus. -->
     <label
       v-if="!url"

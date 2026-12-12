@@ -112,7 +112,7 @@ const configs = [
   {
     id: 'pixelmatch-aa',
     engine: 'pixelmatch',
-    label: 'pixelmatch, includeAA',
+    label: 'pixelmatch, AA detection off',
     options: { includeAA: true },
   },
   {

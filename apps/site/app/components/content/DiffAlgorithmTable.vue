@@ -24,7 +24,7 @@ const rows = [
     <table class="w-full min-w-[56rem] table-fixed border-collapse text-left text-sm">
       <thead class="bg-elevated/60 text-xs uppercase tracking-wide text-muted">
         <tr>
-          <th scope="col" class="w-32 p-3 font-medium">&nbsp;</th>
+          <th scope="col" class="w-32 p-3 font-medium">Property</th>
           <th v-for="a in algorithms" :key="a.id" scope="col" class="p-3 font-medium">
             <a
               v-if="a.package"
