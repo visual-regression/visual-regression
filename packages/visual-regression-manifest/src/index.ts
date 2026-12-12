@@ -1,7 +1,9 @@
 export * from './types';
 export * from './constants';
 export { detectCi, type EnvLike } from './ci';
+export { boundaryDirOf, manifestDirOf, rebaseManifest } from './location';
 export {
+  detectProjectDir,
   isSafeRelativePath,
   projectDirInRepo,
   resolveInProject,

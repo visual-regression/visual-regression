@@ -109,7 +109,6 @@ describe('toCtrf', () => {
             ref: 'refs/pull/7/merge',
             pullRequest: source.ci?.pullRequest,
             runAttempt: '1',
-            workspace: '/home/runner/work/r/r',
           },
           host: { arch: 'x64' },
         },
@@ -118,7 +117,7 @@ describe('toCtrf', () => {
     expect(report.results.extra).toEqual({
       visualRegression: {
         specVersion: source.specVersion,
-        projectRoot: source.projectRoot,
+        projectDir: '',
         runner: source.runner,
         target: source.target,
       },
@@ -224,6 +223,7 @@ describe('toCtrf', () => {
   it('leaves out what a manifest written outside CI does not have', () => {
     const source = manifest([], {
       ci: null,
+      projectDir: undefined,
       host: { os: { name: 'darwin' } },
       tool: { name: 'my-tool' },
       runner: undefined,
@@ -242,7 +242,6 @@ describe('toCtrf', () => {
     expect(report.results.extra).toEqual({
       visualRegression: {
         specVersion: source.specVersion,
-        projectRoot: source.projectRoot,
       },
       team: { owner: 'web' },
     });
@@ -331,11 +330,39 @@ describe('fromCtrf', () => {
     });
   });
 
-  it('rejects what is not a CTRF report and reports without a project root', () => {
+  it('rejects what is not a CTRF report, and an absolute path without a project root', () => {
     expect(() => fromCtrf({} as never)).toThrow(/Not a CTRF report/);
+    const withPath = (file: string) =>
+      ({
+        reportFormat: 'CTRF',
+        results: {
+          tests: [
+            {
+              name: 'home',
+              status: 'failed',
+              duration: 1,
+              attachments: [
+                { name: 'baseline', contentType: 'image/png', path: file },
+              ],
+            },
+          ],
+        },
+      }) as never;
     expect(() =>
-      fromCtrf({ reportFormat: 'CTRF', results: { tests: [] } } as never),
-    ).toThrow(/pass `projectRoot`/);
+      fromCtrf(withPath('/ci/app/home.png'), { lenient: true }),
+    ).toThrow(
+      /names "\/ci\/app\/home.png" by absolute path; pass `projectRoot`/,
+    );
+    expect(
+      fromCtrf(withPath('/ci/app/home.png'), {
+        lenient: true,
+        projectRoot: '/ci/app',
+      }).entries[0].images.baseline.path,
+    ).toBe('home.png');
+    // a relative path is already what a manifest holds
+    const relative = fromCtrf(withPath('shots/home.png'), { lenient: true });
+    expect(relative.entries[0].images.baseline.path).toBe('shots/home.png');
+    expect(relative).not.toHaveProperty('projectDir');
   });
 
   it('refuses a report that carries a manifest of another format version', () => {
@@ -460,7 +487,7 @@ describe('fromCtrf', () => {
     expect(kept.test).toBeUndefined();
     expect(JSON.stringify(converted)).not.toContain('..');
     expect(warnings).toHaveLength(5);
-    expect(warnings.join('\n')).toMatch(/outside the project root/);
+    expect(warnings.join('\n')).toMatch(/outside the manifest's directory/);
     expect(warnings.join('\n')).toMatch(/baseline is not in the project/);
   });
 
@@ -538,13 +565,11 @@ describe('fromCtrf', () => {
         ],
       },
     };
-    expect(() => fromCtrf(report)).toThrow(/projectRoot/);
-    expect(fromCtrf(report, { projectRoot: '/p' }).entries).toEqual([]);
+    expect(fromCtrf(report).entries).toEqual([]);
 
     const converted = fromCtrf(report, { projectRoot: '/p', lenient: true });
     expect(validateManifest(converted)).toEqual([]);
     expect(converted).toMatchObject({
-      projectRoot: '/p',
       createdAt: '2023-11-14T22:13:20.000Z',
       updatedAt: '2023-11-14T22:14:20.000Z',
       host: { os: { name: 'linux' } },

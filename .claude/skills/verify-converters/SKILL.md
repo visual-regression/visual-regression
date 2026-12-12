@@ -30,7 +30,7 @@ Ready = the run prints `$ ...` command lines followed by `ok`/`FAIL` lines. Noth
 
 ## Drive
 
-Every mode of the scenario prints, per check, `ok   <check>` or `FAIL <check>: <reason>`, then the viewer line. Checks: schema validation, `projectRoot`, one status line per expected screenshot, one line per screenshot that must have no entry, one line per image path (exists under the project, PNG size matches the recorded size; the baseline of a `missing-baseline` entry must not exist), a diff ratio above 0 on failed entries when the tool reports one, no actual/diff on passed entries, and the viewer page.
+Every mode of the scenario prints, per check, `ok   <check>` or `FAIL <check>: <reason>`, then the viewer line. Checks: schema validation, every path relative to the manifest, one status line per expected screenshot, one line per screenshot that must have no entry, one line per image path (exists under the project, PNG size matches the recorded size; the baseline of a `missing-baseline` entry must not exist), a diff ratio above 0 on failed entries when the tool reports one, no actual/diff on passed entries, and the viewer page.
 
 To look at the tool's output yourself: `examples/converters/<tool>/` after a run still holds everything (ignored by git) plus `visual-regression-manifest.<mode>.json`; the review pages are under `examples/converters/harness/test-results/<tool>-<mode>/`.
 

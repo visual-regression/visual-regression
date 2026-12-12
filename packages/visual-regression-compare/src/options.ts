@@ -88,7 +88,8 @@ approve options:
   --manifest <path>         a manifest to apply (repeatable; required)
   --all                     every entry that needs a human (the default without names)
   --test <file>             only entries of this test file
-  --repo-root <dir>         the repository the manifest's paths are applied to (default: the working directory)
+  --repo-root <dir>         a repository to apply the manifest's paths to, when the images are
+                            not where the manifest is (default: next to each manifest)
   --force                   approve although the baseline changed since the run
   --dry-run                 report what would be approved
 

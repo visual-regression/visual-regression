@@ -156,12 +156,12 @@ describe('approve', () => {
     expect(result.files[0]).toBe(`${path.basename(dir.path)}/base/a.png`);
   });
 
-  it('refuses a project outside the repository root, so a moved manifest cannot reach the old tree', async () => {
+  it('refuses a manifest outside the given repository root that does not say where it belongs', async () => {
     const manifest = await run();
     const elsewhere = await tmp.dir({ unsafeCleanup: true });
     const result = approve({ manifests: [manifest], repoRoot: elsewhere.path });
     expect(result.approved).toEqual([]);
-    expect(result.skipped[0].reason).toContain('--repo-root');
+    expect(result.skipped[0].reason).toContain('outside the repository root');
     expect(exists('base/a.actual.png')).toBe(true);
     await elsewhere.cleanup();
   });
@@ -203,14 +203,54 @@ describe('approve', () => {
     expect(entry.images.baseline).toMatchObject({ width: 8, height: 12 });
   });
 
-  it('refuses a CI project outside the checkout', async () => {
+  it('approves the files next to the manifest, wherever the run was copied to', async () => {
     const manifest = await run();
+    expect(fs.readFileSync(manifest, 'utf8')).not.toContain(dir.path);
+    const moved = await tmp.dir({ unsafeCleanup: true });
+    fs.cpSync(dir.path, moved.path, { recursive: true });
+    const result = approve({ manifests: [path.join(moved.path, 'run.json')] });
+    expect(result.skipped).toEqual([]);
+    expect(result.files).toEqual(['base/a.png', 'base/n.png']);
+    expect(fs.existsSync(path.join(moved.path, 'base/a.actual.png'))).toBe(
+      false,
+    );
+    // the tree the run was made in is untouched
+    expect(exists('base/a.actual.png')).toBe(true);
+    await moved.cleanup();
+  });
+
+  it('reaches above the manifest only inside its repository', async () => {
+    const manifest = await run('out/run.json');
+    expect(readManifestFile(manifest).entries[0].images.baseline.path).toBe(
+      '../base/a.png',
+    );
+    const alone = approve({ manifests: [manifest] });
+    expect(alone.approved).toEqual([]);
+    expect(alone.skipped[0].reason).toContain('outside the repository');
+    fs.mkdirSync(file('.git'));
+    const inRepository = approve({ manifests: [manifest] });
+    expect(inRepository.skipped).toEqual([]);
+    expect(inRepository.files).toEqual(['base/a.png', 'base/n.png']);
+  });
+
+  it('applies a manifest to another checkout at its projectDir', async () => {
+    const manifest = await run();
+    const checkout = await tmp.dir({ unsafeCleanup: true });
+    fs.cpSync(file('base'), path.join(checkout.path, 'apps/web/base'), {
+      recursive: true,
+    });
     const json = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-    json.ci = { provider: 'github', workspace: '/somewhere/else' };
-    fs.writeFileSync(manifest, JSON.stringify(json));
-    const result = approve({ manifests: [manifest], repoRoot: dir.path });
-    expect(result.approved).toEqual([]);
-    expect(result.skipped).toHaveLength(2);
-    expect(result.warnings[0]).toContain('outside the checkout');
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({ ...json, projectDir: 'apps/web' }),
+    );
+    const result = approve({ manifests: [manifest], repoRoot: checkout.path });
+    expect(result.skipped).toEqual([]);
+    expect(result.files).toEqual([
+      'apps/web/base/a.png',
+      'apps/web/base/n.png',
+    ]);
+    expect(exists('base/a.actual.png')).toBe(true);
+    await checkout.cleanup();
   });
 });

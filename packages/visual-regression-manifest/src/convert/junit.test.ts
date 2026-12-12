@@ -129,22 +129,27 @@ describe('toJUnit', () => {
   });
 
   it('writes the attachment paths a reader of the report expects', () => {
-    const inSubfolder = manifest([entry()], {
-      projectRoot: '/home/runner/work/r/r/apps/web/',
-    });
+    const inSubfolder = manifest([entry()], { projectDir: 'apps/web' });
     expect(toJUnit(inSubfolder)).toContain(
       '[[ATTACHMENT|apps/web/cypress/e2e/__image_snapshots__/home_#0.diff.png]]',
     );
-    expect(toJUnit(inSubfolder, { attachmentPaths: 'absolute' })).toContain(
+    expect(
+      toJUnit(inSubfolder, {
+        attachmentPaths: 'absolute',
+        projectRoot: '/home/runner/work/r/r/apps/web/',
+      }),
+    ).toContain(
       '[[ATTACHMENT|/home/runner/work/r/r/apps/web/cypress/e2e/__image_snapshots__/home_#0.diff.png]]',
+    );
+    // an absolute path needs to know where the manifest is
+    expect(() => toJUnit(inSubfolder, { attachmentPaths: 'absolute' })).toThrow(
+      /pass `projectRoot`/,
     );
     expect(toJUnit(inSubfolder, { attachmentPaths: false })).not.toContain(
       'system-out',
     );
-    // a project outside the checked-out repository has no repository path
-    expect(
-      toJUnit(manifest([entry()], { projectRoot: '/elsewhere' })),
-    ).toContain(
+    // a manifest that does not say where it is in the repository keeps its own paths
+    expect(toJUnit(manifest([entry()], { projectDir: undefined }))).toContain(
       '[[ATTACHMENT|cypress/e2e/__image_snapshots__/home_#0.diff.png]]',
     );
   });
@@ -170,7 +175,7 @@ describe('toJUnit', () => {
           },
         }),
       ]),
-      { attachmentPaths: 'absolute' },
+      { attachmentPaths: 'absolute', projectRoot: '/home/runner/work/r/r' },
     );
     expect(xml.match(/\[\[ATTACHMENT\|[^\n<]*/g)).toEqual([
       '[[ATTACHMENT|/home/runner/work/r/r/shots/[id].png]]',

@@ -44,11 +44,12 @@ ${Object.entries(FORMATS)
 Options:
   -p, --project-root <dir>   convert: the project the tool ran in (default: the
                              current directory). export: where the manifest's
-                             images are (default: the manifest's projectRoot)
+                             images are (default: the manifest's directory)
   -o, --out <dir|file>       convert: where to write the manifest: a folder,
                              which gets visual-regression-manifest.<tool>.json,
-                             or a .json file (default: the project root, next
-                             to the images). export: the folder to write into,
+                             or a .json file (default: the project root). Its
+                             paths are relative to where it is written.
+                             export: the folder to write into,
                              or the file for a format that is one file
       --max-diff-ratio <n>   The tool's limit as a share of the pixels, 0 to 1
       --max-diff-pixels <n>  The tool's limit as a number of pixels

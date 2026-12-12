@@ -7,7 +7,7 @@ export const MANIFEST_REPORT_FORMAT = 'visual-regression-manifest' as const;
  * Format version written into `Manifest.specVersion`. Every change of the
  * shape bumps it, also between two pre-releases (see `specVersionMismatch`).
  */
-export const MANIFEST_SPEC_VERSION = '1.0.0-beta.2';
+export const MANIFEST_SPEC_VERSION = '1.0.0-beta.3';
 /** `extra` namespace the CTRF converters keep the visual-specific fields under. */
 export const EXTRA_NAMESPACE = 'visualRegression';
 

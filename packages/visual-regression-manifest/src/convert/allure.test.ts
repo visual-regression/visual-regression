@@ -1,3 +1,5 @@
+import { rememberManifestDir } from '../location';
+import { readManifestFile } from '../reader';
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
@@ -43,7 +45,7 @@ const project = async (
       if (file) writePng(path.join(root, file), 10, 10, index * 3 + 1);
     }
   });
-  return { root, manifest: manifest(entries, { projectRoot: root }) };
+  return { root, manifest: rememberManifestDir(manifest(entries), root) };
 };
 
 const resultsOf = (files: AllureResultsFile[]) =>
@@ -379,15 +381,70 @@ describe('toAllureResults', () => {
     ]);
   });
 
-  it('reads the images from the given project root', async () => {
+  it('reads the images from where the manifest was read, or from the given project root', async () => {
     const { root, manifest: run } = await project();
-    const moved = { ...run, projectRoot: '/somewhere/else' };
+    const file = path.join(root, 'manifest.json');
+    fs.writeFileSync(file, JSON.stringify(run));
+    expect(toAllureResults(readManifestFile(file))).toHaveLength(2);
+    // an object that was never a file does not say where its images are
+    const parsed = { ...run };
+    expect(() => toAllureResults(parsed)).toThrow(
+      /was not read from one\. Read it with `readManifestFile` or pass `projectRoot`/,
+    );
+    expect(toAllureResults(parsed, { projectRoot: root })).toHaveLength(2);
     const warnings: string[] = [];
     expect(
-      toAllureResults(moved, { onWarning: (w) => warnings.push(w) }),
+      toAllureResults(parsed, {
+        projectRoot: path.join(root, 'elsewhere'),
+        onWarning: (w) => warnings.push(w),
+      }),
     ).toHaveLength(1);
     expect(warnings).toHaveLength(3);
-    expect(toAllureResults(moved, { projectRoot: root })).toHaveLength(2);
+  });
+
+  it('reads an image above the manifest when the repository reaches that far', async () => {
+    const repo = await tmpDir();
+    const dir = path.join(repo, 'apps', 'web');
+    fs.mkdirSync(dir, { recursive: true });
+    writePng(path.join(repo, 'apps', 'shots', 'home.png'), 10, 10, 1);
+    writePng(path.join(repo, '..', 'outside.png'), 10, 10, 1);
+    const images = (baseline: string) => ({
+      baseline: { path: baseline },
+      actual: { path: null },
+      diff: { path: null },
+    });
+    const entries = [
+      entry({
+        name: 'in',
+        status: 'passed',
+        images: images('../shots/home.png'),
+      }),
+      entry({
+        name: 'out',
+        status: 'passed',
+        images: images('../../../outside.png'),
+      }),
+    ];
+    const warnings: string[] = [];
+    const files = toAllureResults(
+      manifest(entries, { projectDir: 'apps/web' }),
+      {
+        projectRoot: dir,
+        onWarning: (w) => warnings.push(w),
+      },
+    );
+    fs.rmSync(path.join(repo, '..', 'outside.png'));
+    expect(files.filter((f) => f.name.endsWith('.png'))).toHaveLength(1);
+    expect(warnings).toEqual([
+      expect.stringContaining('"../../../outside.png" is not a path inside'),
+    ]);
+    // without `projectDir` nothing above the manifest is read
+    expect(
+      toAllureResults(manifest(entries, { projectDir: undefined }), {
+        projectRoot: dir,
+        onWarning: () => {},
+      }).filter((f) => f.name.endsWith('.png')),
+    ).toHaveLength(0);
   });
 
   it('gives every entry its own files, the same ones on every export', async () => {
@@ -411,7 +468,7 @@ describe('toAllureResults', () => {
   });
 
   it('writes an entry with no test, no target, no runner and no time', async () => {
-    const { manifest: withTarget } = await project([
+    const { root, manifest: withTarget } = await project([
       entry({
         test: undefined,
         target: undefined,
@@ -424,7 +481,7 @@ describe('toAllureResults', () => {
       }),
     ]);
     const run = { ...withTarget, target: undefined, runner: undefined };
-    const [result] = resultsOf(toAllureResults(run));
+    const [result] = resultsOf(toAllureResults(run, { projectRoot: root }));
     expect(result.fullName).toBe('home_#0');
     expect(result.titlePath).toEqual([]);
     expect(result).not.toHaveProperty('start');

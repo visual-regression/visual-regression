@@ -9,7 +9,7 @@ import { FORMATS, exportManifest } from './export';
 /** A project with a manifest file and the images of its one entry. */
 const project = async () => {
   const root = await tmpDir();
-  const run = manifest([entry()], { projectRoot: root, ci: null });
+  const run = manifest([entry()], { ci: null });
   for (const image of Object.values(run.entries[0].images)) {
     if (image.path) writePng(path.join(root, image.path));
   }
@@ -58,16 +58,18 @@ describe('exportManifest', () => {
     ).toBe(path.join(root, 'visual-regression-junit.xml'));
   });
 
-  it('reads the images from --project-root when the manifest came from elsewhere', async () => {
+  it('reads the images from --project-root when they are not next to the manifest', async () => {
     const root = await project();
-    const file = path.join(root, 'visual-regression-manifest.json');
-    const moved = { ...JSON.parse(fs.readFileSync(file, 'utf8')) };
-    fs.writeFileSync(
-      file,
-      JSON.stringify({ ...moved, projectRoot: '/ci/app' }),
+    fs.mkdirSync(path.join(root, 'downloaded'));
+    fs.renameSync(
+      path.join(root, 'visual-regression-manifest.json'),
+      path.join(root, 'downloaded', 'visual-regression-manifest.json'),
     );
     const warnings: string[] = [];
-    const flags = { manifest: 'visual-regression-manifest.json', out: 'a' };
+    const flags = {
+      manifest: 'downloaded/visual-regression-manifest.json',
+      out: 'a',
+    };
 
     const lost = exportManifest('allure', flags, root, (w) => warnings.push(w));
     expect(lost.summary).toBe('1 Allure results (1 files)');
@@ -85,7 +87,7 @@ describe('exportManifest', () => {
         ).out,
         'utf8',
       ),
-    ).toContain('[[ATTACHMENT|/ci/app/cypress/e2e/');
+    ).toContain(`[[ATTACHMENT|${path.join(root, 'downloaded')}/cypress/e2e/`);
     // a folder for a report that is one file gets the conventional name
     expect(
       fs.existsSync(path.join(root, 'a/visual-regression-junit.xml')),

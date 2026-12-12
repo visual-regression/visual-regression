@@ -88,9 +88,9 @@ describe('validateAgainst (cross-checked with Ajv)', () => {
     expect(agreesWithAjv({ ...manifest(), entries: {} })).toEqual([
       { path: 'entries', message: 'expected array, got object' },
     ]);
-    expect(agreesWithAjv({ ...manifest(), projectRoot: '' })).toEqual([
-      { path: 'projectRoot', message: 'must not be empty' },
-    ]);
+    expect(
+      agreesWithAjv({ ...manifest(), tool: { name: '', version: '1' } }),
+    ).toEqual([{ path: 'tool.name', message: 'must not be empty' }]);
     const noEntries: Partial<ReturnType<typeof manifest>> = manifest();
     delete noEntries.entries;
     expect(agreesWithAjv(noEntries)).toEqual([

@@ -60,7 +60,7 @@ export type MergeOptions = {
   buildId?: string | number;
   /** `owner/repo` the merged run is for. */
   repositoryName?: string;
-  /** Directory of the project inside the repository, for manifests without `ci.workspace`. */
+  /** Directory of the manifests inside the repository, for manifests without a `projectDir`. */
   projectRootHint?: string;
 };
 
@@ -182,11 +182,6 @@ export const mergeManifests = <S extends ManifestSource>(
       }
     }
     const projectDir = projectDirInRepo(manifest, opts.projectRootHint);
-    if (projectDir === null) {
-      warnings.push(
-        `${where}: project root ${manifest.projectRoot} is outside the checkout ${manifest.ci?.workspace}; its screenshots cannot be approved from CI`,
-      );
-    }
     const runAttempt = Number.parseInt(String(ci?.runAttempt ?? '1'), 10) || 1;
 
     // an `auto` renderer degraded to the local browser: those pixels did not

@@ -90,7 +90,7 @@ Copies each entry's `images.actual.path` over its `images.baseline.path`, delete
 
 - An entry is skipped, and the exit code is `1`, when its baseline or its actual file changed since the run (the hashes in the manifest no longer match), because the reviewer approved a diff against pixels that are no longer there. A screenshot without a baseline is skipped once a baseline has appeared. A manifest without hashes (written by another tool) skips this check. `--force` overrides.
 - Entries of several manifests that write the same baseline are never approved without naming one.
-- Paths resolve against the repository root: the working directory, or `--repo-root <dir>`. A project root outside it is refused (a manifest copied elsewhere must not make approve rewrite files in the tree it was written for), as is a CI project outside the checkout; a CI manifest carries `ci.workspace`, which locates its project inside the repository.
+- Paths resolve against the directory of each manifest file, so a run that was copied or downloaded (the manifest with its images) is approved where it lies, and the tree it was written in is never touched. A path may reach above that directory only inside the repository the manifest is in (its `projectDir`, else the closest `.git`), and without one inside the working directory; anything further out is skipped. `--repo-root <dir>` applies a manifest to another tree instead, for a manifest that came without its images: the paths then resolve at the manifest's `projectDir` in that repository, or where the manifest lies below it.
 - The approved entry keeps the comparison that was approved and takes the size of the approved screenshot as the baseline size.
 
 ## Config file
@@ -206,7 +206,7 @@ By default the comparer writes its own manifest. A runner that builds the header
 const writer = new ManifestWriter(
   'out/visual-regression-manifest.worker-0.json',
   {
-    projectRoot: process.cwd(),
+    projectRoot: process.cwd(), // what the paths you record resolve against; the file's own paths are relative to `out/`
     runner: { name: 'my-runner' },
   },
 );
@@ -239,7 +239,7 @@ Every entry says why it got its status twice: as data in `extra.visualRegression
 | `within-limit`     | `passed`           | the same                                                                               |
 | `above-limit`      | `failed`           | the same                                                                               |
 | `size-changed`     | `failed`           | `baselineSize`, `actualSize`                                                           |
-| `missing-baseline` | `missing-baseline` | `baselinePath`, relative to the project root                                           |
+| `missing-baseline` | `missing-baseline` | `baselinePath`, relative to the comparer's `projectRoot`                               |
 | `created`          | `created`          |                                                                                        |
 | `updated`          | `updated`          | `cause`: `always`, `above-limit` or `size-changed`, and what that comparison measured  |
 

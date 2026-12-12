@@ -4,6 +4,7 @@ import { getManifestFileName } from './constants';
 import { UsageError, convertTool } from './cli/convert';
 import { exportManifest } from './cli/export';
 import { helpText, parseCommand } from './cli/options';
+import { rebaseManifest } from './location';
 import { writeManifestFile } from './writer';
 
 const fail = (error: unknown) => {
@@ -40,11 +41,17 @@ const run = () => {
     );
     return console.log(`Wrote ${shown(cwd, out)}: ${summary}`);
   }
-  const manifest = convertTool(command.tool, command.flags, cwd);
-  const out = path.resolve(cwd, command.out ?? command.flags.projectRoot);
+  const projectRoot = path.resolve(cwd, command.flags.projectRoot);
+  const out = command.out ? path.resolve(cwd, command.out) : projectRoot;
   const file = out.endsWith('.json')
     ? out
     : path.join(out, getManifestFileName(command.tool));
+  // the converters make paths relative to the project root; the file may go elsewhere
+  const manifest = rebaseManifest(
+    convertTool(command.tool, command.flags, cwd),
+    projectRoot,
+    path.dirname(file),
+  );
   writeManifestFile(file, manifest);
   const { summary } = manifest;
   console.log(

@@ -296,7 +296,7 @@ export const toCtrf = (
   for (const test of tests) counts[test.status as 'passed' | 'failed'] += 1;
   const start = epoch(manifest.createdAt) ?? 0;
   const stop = epoch(manifest.updatedAt) ?? start;
-  const { tool, summary, runner, target, projectRoot, specVersion } = manifest;
+  const { tool, summary, runner, target, projectDir, specVersion } = manifest;
   return compact({
     reportFormat: 'CTRF',
     specVersion: opts.ctrfSpecVersion ?? CTRF_SPEC_VERSION,
@@ -326,7 +326,7 @@ export const toCtrf = (
       tests,
       environment: toCtrfEnvironment(manifest),
       extra: namespaced(
-        compact({ specVersion, projectRoot, runner, target }),
+        compact({ specVersion, projectDir, runner, target }),
         manifest.extra,
       ),
     },
@@ -334,7 +334,11 @@ export const toCtrf = (
 };
 
 export type FromCtrfOptions = {
-  /** Needed for reports that were not made by `toCtrf` (they carry no `projectRoot`). */
+  /**
+   * The directory the manifest will be written into. Needed only for a report
+   * of another reporter that names files by absolute path: a manifest's paths
+   * are relative to its own directory.
+   */
   projectRoot?: string;
   /**
    * Also convert tests that carry no `extra.visualRegression`, from their
@@ -413,18 +417,23 @@ const fromCtrfTest = (
   test: CtrfTest,
   fallbackTime: string,
   lenient: boolean,
-  projectRoot: string,
+  projectRoot: string | undefined,
   warn: (message: string) => void,
 ): ManifestEntry | undefined => {
   const visual = visualOf(test.extra) as VisualExtra | undefined;
-  // reporters of other tools write absolute paths; a manifest's are project-relative
-  // and never leave the project, so a path outside it (`../x`) has no form here
+  // reporters of other tools write absolute paths; a manifest's are relative to its
+  // directory, and one outside it (`../x`) is not taken from a foreign report
   const relative = (p: string): string | null => {
     if (!path.isAbsolute(p)) return p;
+    if (projectRoot === undefined) {
+      throw new TypeError(
+        `CTRF test "${test.name}" names "${p}" by absolute path; pass \`projectRoot\`, the directory the manifest will be written into`,
+      );
+    }
     const rel = toProjectRelative(projectRoot, p);
     if (isSafeRelativePath(rel)) return rel;
     warn(
-      `CTRF test "${test.name}": "${p}" is outside the project root "${projectRoot}" and was left out`,
+      `CTRF test "${test.name}": "${p}" is outside the manifest's directory "${projectRoot}" and was left out`,
     );
     return null;
   };
@@ -552,7 +561,7 @@ const fromCtrfHost = (
  * A CTRF report as a manifest. Reports made by `toCtrf` convert back without
  * loss (apart from entry order, which is re-sorted, and the summary, which is
  * recomputed); other CTRF reports convert their visual tests when `lenient`
- * is set and a `projectRoot` is given.
+ * is set.
  */
 export const fromCtrf = (
   report: CtrfReport,
@@ -579,14 +588,6 @@ export const fromCtrf = (
     throw new TypeError(`Cannot convert the CTRF report: ${mismatch}`);
   }
   const ownReport = visual.specVersion !== undefined;
-  const projectRoot =
-    (typeof visual.projectRoot === 'string' ? visual.projectRoot : undefined) ??
-    opts.projectRoot;
-  if (!projectRoot) {
-    throw new TypeError(
-      'The report carries no `extra.visualRegression.projectRoot`; pass `projectRoot`',
-    );
-  }
   const { start, stop } = results.summary ?? {};
   const updatedAt = iso(stop, report.timestamp ?? now());
   const createdAt = iso(start, updatedAt);
@@ -594,7 +595,13 @@ export const fromCtrf = (
     opts.onWarning ?? ((message: string) => process.emitWarning(message));
   const entries = results.tests
     .map((test) =>
-      fromCtrfTest(test, updatedAt, opts.lenient ?? false, projectRoot, warn),
+      fromCtrfTest(
+        test,
+        updatedAt,
+        opts.lenient ?? false,
+        opts.projectRoot,
+        warn,
+      ),
     )
     .filter((entry): entry is ManifestEntry => entry !== undefined)
     .sort(compareEntries);
@@ -613,7 +620,8 @@ export const fromCtrf = (
     specVersion: MANIFEST_SPEC_VERSION,
     createdAt,
     updatedAt,
-    projectRoot,
+    projectDir:
+      typeof visual.projectDir === 'string' ? visual.projectDir : undefined,
     host: fromCtrfHost(results.environment),
     ci: fromCtrfCi(results.environment),
     tool,

@@ -1,6 +1,9 @@
+import fs from 'fs';
+import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { manifest } from '../__tests__/helpers';
+import { manifest, tmpDir } from '../__tests__/helpers';
 import {
+  detectProjectDir,
   isSafeRelativePath,
   projectDirInRepo,
   resolveInProject,
@@ -11,15 +14,33 @@ import {
 
 describe('path edge cases', () => {
   it('only treats a real parent traversal as leaving the checkout', () => {
-    const at = (projectRoot: string) =>
-      projectDirInRepo({
-        projectRoot,
-        ci: { provider: null, workspace: '/w' },
-      });
+    const at = (dir: string) =>
+      detectProjectDir(dir, { GITHUB_ACTIONS: 'true', GITHUB_WORKSPACE: '/w' });
     expect(at('/w/..foo')).toBe('..foo');
     expect(at('/w/app')).toBe('app');
-    expect(at('/x')).toBeNull();
-    expect(at('/')).toBeNull();
+    expect(at('/w')).toBe('');
+    expect(at('/x')).toBeUndefined();
+    expect(at('/')).toBeUndefined();
+  });
+
+  it('finds the directory in the repository from the checkout a CI names, else from the closest .git', async () => {
+    const root = await tmpDir();
+    fs.mkdirSync(path.join(root, 'repo', '.git'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'repo', 'apps', 'web'), { recursive: true });
+    const web = path.join(root, 'repo', 'apps', 'web');
+    expect(detectProjectDir(web, {})).toBe('apps/web');
+    expect(detectProjectDir(path.join(root, 'repo'), {})).toBe('');
+    expect(detectProjectDir(root, {})).toBeUndefined();
+    expect(
+      detectProjectDir(web, {
+        GITLAB_CI: 'true',
+        CI_PROJECT_DIR: path.join(root, 'repo', 'apps'),
+      }),
+    ).toBe('web');
+    // a checkout the directory is not in says nothing about it
+    expect(
+      detectProjectDir(web, { GITLAB_CI: 'true', CI_PROJECT_DIR: '/builds/x' }),
+    ).toBe('apps/web');
   });
 
   it('does not re-root absolute paths under the project directory', () => {
@@ -55,26 +76,17 @@ describe('paths', () => {
     expect(isSafeRelativePath('a\u0000.png')).toBe(false);
   });
 
-  it('projectDirInRepo uses ci.workspace when present, else the hint', () => {
+  it('projectDirInRepo is the projectDir of the manifest, else the hint', () => {
     expect(projectDirInRepo(manifest())).toBe('');
     expect(
-      projectDirInRepo(
-        manifest([], { projectRoot: '/home/runner/work/r/r/examples/next/' }),
-      ),
+      projectDirInRepo(manifest([], { projectDir: 'examples/next/' })),
     ).toBe('examples/next');
-    expect(
-      projectDirInRepo({
-        projectRoot: 'D:\\a\\r\\r\\apps\\web',
-        ci: { provider: 'github', workspace: 'D:\\a\\r\\r' },
-      }),
-    ).toBe('apps/web');
-    expect(
-      projectDirInRepo(manifest([], { projectRoot: '/elsewhere' })),
-    ).toBeNull();
-    expect(
-      projectDirInRepo({ projectRoot: '/x', ci: null }, './examples/next/'),
-    ).toBe('examples/next');
-    expect(projectDirInRepo({ projectRoot: '/x', ci: null })).toBe('');
+    // the manifest knows better than the hint
+    expect(projectDirInRepo({ projectDir: 'apps/web' }, 'other')).toBe(
+      'apps/web',
+    );
+    expect(projectDirInRepo({}, './examples/next/')).toBe('examples/next');
+    expect(projectDirInRepo({})).toBe('');
   });
 
   it('toRepoPath joins and refuses escapes', () => {

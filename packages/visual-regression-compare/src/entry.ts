@@ -15,7 +15,7 @@ import type {
 export const locator = (store: Store, projectRoot: string) => (ref: ImageRef) =>
   store.locate(ref) ?? path.join(projectRoot, ref.path);
 
-/** `/` separators, relative to the project root: how the manifest names a file. */
+/** `/` separators, relative to the project root: how a file is named to the manifest writer and in messages. */
 export const projectPath = (projectRoot: string, file: string) =>
   path.relative(projectRoot, file).split(path.sep).join('/');
 

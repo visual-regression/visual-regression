@@ -6,6 +6,7 @@ import {
   MANIFEST_REPORT_FORMAT,
   MANIFEST_SPEC_VERSION,
 } from './constants';
+import { rememberManifestDir } from './location';
 import type { Manifest } from './types';
 import {
   validateAgainst,
@@ -82,8 +83,16 @@ export const parseManifestJson = (
   return parseManifest(json, where);
 };
 
+/**
+ * Reads and checks a manifest file. The paths of a manifest are relative to
+ * the directory of its file, so the manifest is remembered together with that
+ * directory (`manifestDirOf`) for the code that reads the files it names.
+ */
 export const readManifestFile = (file: string): Manifest =>
-  parseManifestJson(fs.readFileSync(file, 'utf8'), file);
+  rememberManifestDir(
+    parseManifestJson(fs.readFileSync(file, 'utf8'), file),
+    path.dirname(file),
+  );
 
 export type FindManifestFilesOptions = {
   /** Directory names never descended into. */

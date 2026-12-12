@@ -6,6 +6,7 @@ import {
   type ManifestEntryInput,
   type ManifestHeaderInput,
 } from './builder';
+import { manifestDirOf, rememberManifestDir } from './location';
 import type { Manifest, ManifestEntry } from './types';
 
 let tmpCounter = 0;
@@ -34,9 +35,19 @@ const renameWithRetry = (from: string, to: string) => {
  * Writes a manifest atomically (to a uniquely named temporary file next to it,
  * then rename), so a consumer never reads a half-written file and two writers
  * on one path never share a temporary file. Creates the directory when needed.
+ * Refuses a manifest whose paths are known to be relative to another
+ * directory than the one it is written into.
  */
 export const writeManifestFile = (filePath: string, manifest: Manifest) => {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const dir = path.dirname(path.resolve(filePath));
+  const known = manifestDirOf(manifest);
+  if (known !== undefined && known !== dir) {
+    throw new TypeError(
+      `The paths of the manifest are relative to ${known}, and it is being written into ${dir}, where they would name other files. Build it with \`manifestDir\` set to that directory, or pass it through \`rebaseManifest\``,
+    );
+  }
+  rememberManifestDir(manifest, dir);
+  fs.mkdirSync(dir, { recursive: true });
   const tmpPath = `${filePath}.${process.pid}.${tmpCounter++}.tmp`;
   try {
     fs.writeFileSync(tmpPath, JSON.stringify(manifest, null, 2));
@@ -72,7 +83,9 @@ export type ManifestWriterOptions = {
 
 /**
  * A `ManifestBuilder` bound to a file: every change rewrites the file, so the
- * manifest on disk is complete even when the run gets killed halfway.
+ * manifest on disk is complete even when the run gets killed halfway. The
+ * paths it writes are relative to the directory of that file, wherever
+ * `projectRoot` is.
  */
 export class ManifestWriter extends ManifestBuilder {
   private readonly writeDelayMs: number;
@@ -85,7 +98,7 @@ export class ManifestWriter extends ManifestBuilder {
     header: ManifestHeaderInput,
     { writeDelayMs = 0 }: ManifestWriterOptions = {},
   ) {
-    super(header);
+    super({ ...header, manifestDir: path.dirname(path.resolve(filePath)) });
     this.writeDelayMs = writeDelayMs;
   }
 

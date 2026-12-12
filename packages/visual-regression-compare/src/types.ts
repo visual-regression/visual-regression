@@ -284,7 +284,11 @@ export type ComparerOptions = {
     writer?: ManifestWriter;
     /** Where the manifest is written; default `visual-regression-manifest.compare.json` in the project root. */
     path?: string;
-    /** Absolute path every manifest path is relative to; default the working directory. */
+    /**
+     * The directory the paths given to the comparer resolve against; default
+     * the working directory. It is not written: the manifest's own paths are
+     * relative to the directory of the manifest file.
+     */
     projectRoot?: string;
     /** What writes the manifest; default this package, with the comparer's settings as its `config`. */
     tool?: ManifestHeaderInput['tool'];

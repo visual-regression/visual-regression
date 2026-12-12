@@ -1,3 +1,4 @@
+import { manifestDirOf } from '../location';
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
@@ -49,7 +50,7 @@ describe('convertTool', () => {
         flags({ ...more, projectRoot: path.basename(root) }),
         path.dirname(root),
       );
-      expect(manifest.projectRoot).toBe(root);
+      expect(manifestDirOf(manifest)).toBe(root);
     });
   });
 

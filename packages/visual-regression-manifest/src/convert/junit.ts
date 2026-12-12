@@ -1,4 +1,5 @@
 import { needsHuman } from '../constants';
+import { baseDirOf } from '../location';
 import { isSafeRelativePath, projectDirInRepo, toRepoPath } from '../paths';
 import type { Manifest, ManifestEntry } from '../types';
 
@@ -9,11 +10,18 @@ export type ToJUnitOptions = {
    * How the image paths are written into `<system-out>` as
    * `[[ATTACHMENT|path]]` lines, the convention GitLab and the Jenkins JUnit
    * Attachments plugin read. `repository` (the default): relative to the
-   * repository root, which GitLab expects (the project root when the manifest
-   * does not know the repository). `absolute`: under the manifest's
-   * `projectRoot`, which Jenkins expects. `false`: no attachment lines.
+   * repository root, which GitLab expects (as the manifest has them when it
+   * does not say where it is in the repository). `absolute`: under the
+   * directory the manifest was read from, which Jenkins expects. `false`: no
+   * attachment lines.
    */
   attachmentPaths?: 'repository' | 'absolute' | false;
+  /**
+   * For `absolute`: the directory the manifest's paths resolve against, when
+   * that is not the directory the manifest was read from. Required for a
+   * manifest that was not read from a file.
+   */
+  projectRoot?: string;
 };
 
 const ESCAPES: Record<string, string> = {
@@ -72,7 +80,7 @@ const failureMessage = (entry: ManifestEntry) => {
  */
 export const toJUnit = (
   manifest: Manifest,
-  { name, attachmentPaths = 'repository' }: ToJUnitOptions = {},
+  { name, attachmentPaths = 'repository', projectRoot }: ToJUnitOptions = {},
 ): string => {
   if (
     attachmentPaths !== 'repository' &&
@@ -84,6 +92,10 @@ export const toJUnit = (
     );
   }
   const projectDir = projectDirInRepo(manifest);
+  const absoluteBase =
+    attachmentPaths === 'absolute'
+      ? baseDirOf(manifest, projectRoot).replace(/[\\/]+$/, '')
+      : undefined;
   /**
    * The path a reader of the report is told to pick up, or `null` for one that
    * must not be written: a reader copies whatever file a line names, so a path
@@ -91,18 +103,9 @@ export const toJUnit = (
    * left out.
    */
   const imagePath = (relative: string | null) => {
-    if (
-      relative === null ||
-      !isSafeRelativePath(relative) ||
-      /[\r\n]|\]\]/.test(relative)
-    ) {
-      return null;
-    }
-    if (attachmentPaths === 'absolute') {
-      return `${manifest.projectRoot.replace(/[\\/]+$/, '')}/${relative}`;
-    }
-    // a project outside the checked-out repository has no repository path
-    return projectDir === null ? relative : toRepoPath(projectDir, relative);
+    if (relative === null || /[\r\n]|\]\]/.test(relative)) return null;
+    if (absoluteBase === undefined) return toRepoPath(projectDir, relative);
+    return isSafeRelativePath(relative) ? `${absoluteBase}/${relative}` : null;
   };
 
   // entries without a test file are grouped under what produced them

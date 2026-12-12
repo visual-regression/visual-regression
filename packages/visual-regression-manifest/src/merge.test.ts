@@ -205,7 +205,6 @@ describe('mergeManifests', () => {
     const actualOutside = manifest([
       entry({ images: { ...entry().images, actual: { path: '../../a.png' } } }),
     ]);
-    const badProject = manifest([entry()], { projectRoot: '/other/place' });
     expect(
       mergeManifests([source(outside)]).needsHuman[0]?.unapprovableReason,
     ).toMatch(/outside the repository/);
@@ -215,15 +214,18 @@ describe('mergeManifests', () => {
     expect(
       mergeManifests([source(actualOutside)]).needsHuman[0]?.unapprovableReason,
     ).toMatch(/actual path .* outside/);
-    const run = mergeManifests([source(badProject)]);
-    expect(run.warnings.some((w) => w.includes('outside the checkout'))).toBe(
-      true,
+    // a manifest in a subfolder reaches the rest of the repository
+    const nested = manifest(
+      [
+        entry({
+          images: { ...entry().images, baseline: { path: '../shots/a.png' } },
+        }),
+      ],
+      { projectDir: 'apps/web' },
     );
-    expect(run.entries[0]?.repoPaths).toEqual({
-      baseline: null,
-      actual: null,
-      diff: null,
-    });
+    expect(
+      mergeManifests([source(nested)]).entries[0]?.repoPaths.baseline,
+    ).toBe('apps/shots/a.png');
     expect(
       mergeManifests([source(manifest([entry({ status: 'passed' })]))])
         .entries[0]?.unapprovableReason,

@@ -65,9 +65,17 @@ export const checkManifest = (
   });
   // nothing below means anything for a manifest of the wrong shape
   if (issues.length) return checks;
-  check('manifest: projectRoot is the example', () =>
-    equal(path.resolve(manifest.projectRoot), path.resolve(projectRoot)),
-  );
+  check('manifest: every path is relative to the manifest', () => {
+    const paths = manifest.entries.flatMap((e) => [
+      e.images.baseline.path,
+      e.images.actual.path,
+      e.images.diff.path,
+      e.test?.filePath ?? null,
+      ...(e.attachments ?? []).map((a) => a.path),
+    ]);
+    const absolute = paths.filter((p) => p !== null && path.isAbsolute(p));
+    if (absolute.length) throw new Error(absolute.join(', '));
+  });
 
   const byName = new Map(manifest.entries.map((e) => [e.name, e]));
   const listed = () => [...byName.keys()].join(', ') || 'no entries';

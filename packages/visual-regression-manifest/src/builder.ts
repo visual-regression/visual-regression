@@ -1,3 +1,4 @@
+import { rememberManifestDir } from './location';
 import { createHash } from 'crypto';
 import fs from 'fs';
 import os from 'os';
@@ -10,8 +11,8 @@ import {
 } from './constants';
 import {
   compareText,
+  detectProjectDir,
   resolveInProject,
-  toPosix,
   toProjectRelative,
 } from './paths';
 import { summarize } from './summary';
@@ -43,8 +44,24 @@ export const DEFAULT_TOOL: ManifestTool = {
 };
 
 export type ManifestHeaderInput = {
-  /** Absolute path every relative path in the manifest resolves against. */
+  /**
+   * The directory the relative paths you pass (images, test files,
+   * attachments) are resolved against. Not written into the manifest.
+   */
   projectRoot: string;
+  /**
+   * The directory the manifest file is written into: every path in the
+   * manifest is relative to it. Defaults to `projectRoot`; `ManifestWriter`
+   * uses the directory of its file.
+   */
+  manifestDir?: string;
+  /**
+   * Where `manifestDir` is inside the repository (`''` for its root),
+   * recorded as the manifest's `projectDir`. Detected when absent: from the
+   * checkout directory the CI provider names in `env`, else from the closest
+   * `.git` above. `null` leaves it out.
+   */
+  projectDir?: string | null;
   /**
    * What runs the tests; leave it out when no test runner is involved.
    */
@@ -143,14 +160,25 @@ export const detectHost = (): ManifestHost => ({
   arch: process.arch,
 });
 
+const compactProjectDir = (projectDir: string | undefined) =>
+  projectDir === undefined ? {} : { projectDir };
+
+const projectDirOf = (input: ManifestHeaderInput) =>
+  input.projectDir === undefined
+    ? detectProjectDir(
+        path.resolve(input.manifestDir ?? input.projectRoot),
+        input.env ?? process.env,
+      )
+    : (input.projectDir ?? undefined);
+
 /**
- * Fills the defaults of a run header: timestamp, host, CI detection, this library as the tool.
+ * Fills the defaults of a run header: timestamp, host, CI detection, where the manifest is in the repository, this library as the tool.
  */
 export const createManifestHeader = (
   input: ManifestHeaderInput,
 ): ManifestHeader => ({
   createdAt: input.createdAt ?? now(),
-  projectRoot: input.projectRoot,
+  ...compactProjectDir(projectDirOf(input)),
   host: input.host ?? detectHost(),
   ci: input.ci === undefined ? detectCi(input.env ?? process.env) : input.ci,
   tool: input.tool ?? DEFAULT_TOOL,
@@ -238,12 +266,15 @@ export class ManifestBuilder {
   readonly header: ManifestHeader;
   private readonly byActualPath = new Map<string, ManifestEntry>();
 
-  constructor(header: ManifestHeaderInput) {
-    this.header = createManifestHeader(header);
-  }
+  /** The directory relative inputs are resolved against. */
+  readonly projectRoot: string;
+  /** The directory the manifest's paths are relative to: where its file goes. */
+  readonly manifestDir: string;
 
-  get projectRoot() {
-    return this.header.projectRoot;
+  constructor(header: ManifestHeaderInput) {
+    this.projectRoot = path.resolve(header.projectRoot);
+    this.manifestDir = path.resolve(header.manifestDir ?? this.projectRoot);
+    this.header = createManifestHeader(header);
   }
 
   /** Number of entries recorded so far. */
@@ -252,7 +283,7 @@ export class ManifestBuilder {
   }
 
   private relative(absolute: string) {
-    return toProjectRelative(this.projectRoot, absolute);
+    return toProjectRelative(this.manifestDir, absolute);
   }
 
   private existingOrNull(absolute: string | null) {
@@ -262,9 +293,7 @@ export class ManifestBuilder {
   /** `./a.spec.ts` and `a.spec.ts` are one file: identity must not depend on how a runner spells it. */
   private testFile(file: string | undefined) {
     if (!file) return '';
-    return path.isAbsolute(file)
-      ? this.relative(path.normalize(file))
-      : path.posix.normalize(toPosix(file));
+    return this.relative(resolveInProject(this.projectRoot, file));
   }
 
   /** Records one comparison. A retried test replaces the entries of its earlier attempts. */
@@ -444,12 +473,12 @@ export class ManifestBuilder {
   /** The manifest as it would be written now. */
   toJSON(): Manifest {
     const entries = this.entries();
-    return {
+    const manifest: Manifest = {
       reportFormat: MANIFEST_REPORT_FORMAT,
       specVersion: MANIFEST_SPEC_VERSION,
       createdAt: this.header.createdAt,
       updatedAt: now(),
-      projectRoot: this.header.projectRoot,
+      ...compactProjectDir(this.header.projectDir),
       host: this.header.host,
       ci: this.header.ci,
       tool: this.header.tool,
@@ -459,5 +488,6 @@ export class ManifestBuilder {
       entries,
       ...(this.header.extra && { extra: this.header.extra }),
     };
+    return rememberManifestDir(manifest, this.manifestDir);
   }
 }

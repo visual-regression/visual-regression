@@ -65,7 +65,6 @@ describe('detectCi', () => {
       runAttempt: '2',
       job: 'test',
       serverUrl: 'https://github.com',
-      workspace: '/home/runner/work/plugin/plugin',
     });
   });
 
@@ -168,7 +167,6 @@ describe('detectCi', () => {
       job: 'e2e',
       jobId: '1001',
       serverUrl: 'https://gitlab.com',
-      workspace: '/builds/group/project',
     });
   });
 

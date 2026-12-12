@@ -12,7 +12,7 @@ export type ExportFlags = {
   manifest: string;
   /** Where to write; defaults to the format's conventional name in the working directory. */
   out?: string;
-  /** Where the manifest's image paths resolve, when that is not the `projectRoot` it records. */
+  /** Where the manifest's image paths resolve, when that is not the directory of the manifest file. */
   projectRoot?: string;
   /** Exporter options merged over the defaults. */
   options?: Record<string, unknown>;
@@ -31,6 +31,8 @@ type Format = {
     manifest: Manifest;
     /** Absolute path of the folder or file to write. */
     out: string;
+    /** Absolute directory the images are in, when the user named one. */
+    projectRoot?: string;
     options: Record<string, unknown>;
     warn: (message: string) => void;
   }) => string;
@@ -42,8 +44,11 @@ export const FORMATS: Record<string, Format> = {
     defaultOut: 'allure-results',
     readsImages: true,
     options: [],
-    run: ({ manifest, out, warn }) => {
-      const files = writeAllureResults(out, manifest, { onWarning: warn });
+    run: ({ manifest, out, projectRoot, warn }) => {
+      const files = writeAllureResults(out, manifest, {
+        projectRoot,
+        onWarning: warn,
+      });
       const results = files.filter((file) => file.endsWith('-result.json'));
       return `${results.length} Allure results (${files.length} files)`;
     },
@@ -97,16 +102,16 @@ export const exportManifest = (
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
     throw new UsageError(`The manifest ${file} is not a file`);
   }
-  const read = readManifestFile(file);
-  let manifest = read;
-  if (flags.projectRoot !== undefined) {
-    const projectRoot = path.resolve(cwd, flags.projectRoot);
-    if (!fs.statSync(projectRoot, { throwIfNoEntry: false })?.isDirectory()) {
-      throw new UsageError(
-        `The project root ${projectRoot} is not a directory`,
-      );
-    }
-    manifest = { ...read, projectRoot };
+  const manifest = readManifestFile(file);
+  const projectRoot =
+    flags.projectRoot === undefined
+      ? undefined
+      : path.resolve(cwd, flags.projectRoot);
+  if (
+    projectRoot !== undefined &&
+    !fs.statSync(projectRoot, { throwIfNoEntry: false })?.isDirectory()
+  ) {
+    throw new UsageError(`The project root ${projectRoot} is not a directory`);
   }
   const typed = path.resolve(cwd, flags.out ?? format.defaultOut);
   // like `convert -o`: a path without the file's extension is the folder to put it in
@@ -120,6 +125,7 @@ export const exportManifest = (
     summary = format.run({
       manifest,
       out,
+      projectRoot,
       options: flags.options ?? {},
       warn,
     });

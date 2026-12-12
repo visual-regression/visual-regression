@@ -311,7 +311,6 @@ describe('fromPlaywrightReport', () => {
 
     expect(isManifest(manifest)).toBe(true);
     expect(manifest).toMatchObject({
-      projectRoot: root,
       createdAt: '2026-09-25T09:59:00.000Z',
       runner: {
         name: 'playwright',

@@ -81,7 +81,6 @@ const detectGitHub = (
     runAttempt: env.GITHUB_RUN_ATTEMPT,
     job: env.GITHUB_JOB,
     serverUrl,
-    workspace: env.GITHUB_WORKSPACE,
   });
 };
 
@@ -112,7 +111,6 @@ const detectGitLab = (env: EnvLike): ManifestCi => {
     job: env.CI_JOB_NAME,
     jobId: env.CI_JOB_ID,
     serverUrl: env.CI_SERVER_URL,
-    workspace: env.CI_PROJECT_DIR,
   });
 };
 
@@ -130,3 +128,14 @@ export const detectCi = (
   if (env.CI && env.CI !== 'false' && env.CI !== '0') return { provider: null };
   return null;
 };
+
+/**
+ * The directory the CI provider checked the repository out into, from its
+ * environment variables; `undefined` outside GitHub Actions and GitLab CI.
+ */
+export const detectCheckoutDir = (
+  env: EnvLike = process.env,
+): string | undefined =>
+  (env.GITHUB_ACTIONS === 'true' ? env.GITHUB_WORKSPACE : undefined) ||
+  (env.GITLAB_CI === 'true' ? env.CI_PROJECT_DIR : undefined) ||
+  undefined;

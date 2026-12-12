@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { ManifestBuilder, actualSiblingOf } from '../builder';
+import {
+  ManifestBuilder,
+  actualSiblingOf,
+  type ManifestHeaderInput,
+} from '../builder';
 import type { EnvLike } from '../ci';
 import { entryLimits, type ComparisonLimitOptions } from '../limits';
 import { readPngSize } from '../png';
@@ -70,6 +74,10 @@ export type PlaywrightAttachment = {
 export type FromPlaywrightReportOptions = ComparisonLimitOptions & {
   /** Defaults to `config.rootDir` of the report. */
   projectRoot?: string;
+  /** The directory the manifest will be written into, when not `projectRoot`. */
+  manifestDir?: ManifestHeaderInput['manifestDir'];
+  /** Where that directory is inside the repository; detected when absent. */
+  projectDir?: ManifestHeaderInput['projectDir'];
   /**
    * `snapshotPathTemplate` of the Playwright config, when changed from the
    * default `{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-projectName}{-snapshotSuffix}{ext}`.
@@ -232,7 +240,7 @@ export const fromPlaywrightReport = (
     );
   }
   // test files in the report are relative to Playwright's rootDir; the
-  // manifest's paths are relative to the (possibly different) projectRoot
+  // inputs of the manifest resolve against the (possibly different) projectRoot
   const rootDir = posix(
     report.config?.rootDir ?? opts.projectRoot ?? process.cwd(),
   );
@@ -244,6 +252,8 @@ export const fromPlaywrightReport = (
 
   const builder = new ManifestBuilder({
     projectRoot,
+    manifestDir: opts.manifestDir,
+    projectDir: opts.projectDir,
     runner: {
       name: 'playwright',
       version: report.config?.version,

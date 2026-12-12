@@ -42,7 +42,6 @@ type Entry = {
 type Manifest = {
   reportFormat: string;
   specVersion: string;
-  projectRoot: string;
   ci: { runAttempt?: string; buildId?: string; pullRequest?: { number: number } | null } | null;
   tool: { name: string; version?: string };
   runner?: { name: string; version?: string };

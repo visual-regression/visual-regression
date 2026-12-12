@@ -9,7 +9,6 @@
     "specVersion",
     "createdAt",
     "updatedAt",
-    "projectRoot",
     "host",
     "ci",
     "tool",
@@ -34,10 +33,10 @@
       "description": "When the file was last written (ISO 8601). Writers rewrite the file after every comparison, so a manifest is complete even when the run was aborted.",
       "$ref": "#/$defs/timestamp"
     },
-    "projectRoot": {
-      "description": "Absolute path (on the machine that ran the tests) that every relative path in the manifest resolves against. Not necessarily the repository root: `ci.workspace` is the checkout directory.",
+    "projectDir": {
+      "description": "Path of the directory that holds the manifest file, inside the repository: `/` separators, `\"\"` for the repository root. With it a path of the manifest becomes a path in the repository, which is what a tool that commits approved baselines needs. Absent when the writer could not tell where the repository starts.",
       "type": "string",
-      "minLength": 1
+      "pattern": "^(?![A-Za-z]:)[^/\\\\][^\\\\]*$|^$"
     },
     "host": {
       "description": "The machine that ran the tests. What was captured, which can be something else (a phone, a remote browser), is `target`.",
@@ -431,10 +430,6 @@
         "serverUrl": {
           "description": "Base address of the CI server (GitHub `GITHUB_SERVER_URL`, GitLab `CI_SERVER_URL`); differs from the public one on self-hosted instances.",
           "type": "string"
-        },
-        "workspace": {
-          "description": "Absolute path of the checked-out repository on the CI machine.",
-          "type": "string"
         }
       }
     },
@@ -457,14 +452,14 @@
           "type": ["string", "null"]
         },
         "specs": {
-          "description": "Test files of the run relative to `projectRoot`, when known up front.",
+          "description": "Test files of the run, relative to the directory of the manifest file, when known up front.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "configFile": {
-          "description": "The runner's configuration file, relative to `projectRoot`, `/` separators.",
+          "description": "The runner's configuration file, relative to the directory of the manifest file, `/` separators.",
           "type": "string"
         },
         "extra": {
@@ -479,7 +474,7 @@
       "required": ["path"],
       "properties": {
         "path": {
-          "description": "Relative to `projectRoot`, `/` separators; `null` when the file does not exist. Baseline, actual and diff of an entry share one extension (PNG for all current writers); `.actual` and `.diff` go before it.",
+          "description": "Relative to the directory of the manifest file, `/` separators, may start with `../`; `null` when the file does not exist. Baseline, actual and diff of an entry share one extension (PNG for all current writers); `.actual` and `.diff` go before it.",
           "type": ["string", "null"]
         },
         "width": {
@@ -499,7 +494,7 @@
       }
     },
     "attachment": {
-      "description": "Any other file an entry wants to point at (a trace, a video, a DOM snapshot). Same shape as a CTRF attachment; `path` is relative to `projectRoot`.",
+      "description": "Any other file an entry wants to point at (a trace, a video, a DOM snapshot). Same shape as a CTRF attachment; `path` is relative to the directory of the manifest file.",
       "type": "object",
       "required": ["name", "contentType", "path"],
       "properties": {
@@ -514,7 +509,7 @@
           "minLength": 1
         },
         "path": {
-          "description": "Relative to `projectRoot`, `/` separators.",
+          "description": "Relative to the directory of the manifest file, `/` separators.",
           "type": "string",
           "minLength": 1
         },
@@ -617,7 +612,7 @@
           "required": ["filePath", "titlePath"],
           "properties": {
             "filePath": {
-              "description": "Test file relative to `projectRoot`, `/` separators. Empty when unknown.",
+              "description": "Test file relative to the directory of the manifest file, `/` separators. Empty when unknown.",
               "type": "string"
             },
             "titlePath": {
@@ -720,7 +715,7 @@
               "required": ["path"],
               "properties": {
                 "path": {
-                  "description": "Relative to `projectRoot`, `/` separators; `null` when the file does not exist.",
+                  "description": "Relative to the directory of the manifest file, `/` separators; `null` when the file does not exist.",
                   "type": ["string", "null"]
                 }
               }

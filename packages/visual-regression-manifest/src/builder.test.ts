@@ -30,7 +30,6 @@ describe('createManifestHeader', () => {
     });
     expect(header).toEqual({
       createdAt: expect.any(String),
-      projectRoot: '/p',
       host: {
         os: {
           name: process.platform,
@@ -50,13 +49,7 @@ describe('createManifestHeader', () => {
 
   it('writes no runner and no target unless they are given', () => {
     const header = createManifestHeader({ projectRoot: '/p', ci: null });
-    expect(Object.keys(header)).toEqual([
-      'createdAt',
-      'projectRoot',
-      'host',
-      'ci',
-      'tool',
-    ]);
+    expect(Object.keys(header)).toEqual(['createdAt', 'host', 'ci', 'tool']);
   });
 
   it('keeps what it is given, including an explicit null ci and the tool config', () => {
@@ -72,7 +65,6 @@ describe('createManifestHeader', () => {
     });
     expect(header).toEqual({
       createdAt: '2026-01-01T00:00:00.000Z',
-      projectRoot: '/p',
       host: { os: { name: 'linux' }, arch: 'arm64' },
       ci: null,
       tool: { name: 'my-plugin', config: { a: 1 } },
@@ -536,7 +528,6 @@ describe('ManifestBuilder', () => {
       'specVersion',
       'createdAt',
       'updatedAt',
-      'projectRoot',
       'host',
       'ci',
       'tool',

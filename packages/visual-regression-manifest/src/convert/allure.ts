@@ -4,6 +4,7 @@ import path from 'path';
 import { ManifestBuilder, type ManifestHeaderInput } from '../builder';
 import { MANIFEST_STATUSES } from '../constants';
 import { entryLimits, type ComparisonLimitOptions } from '../limits';
+import { baseDirOf, boundaryDirOf } from '../location';
 import { entryKey } from '../merge';
 import {
   isSafeRelativePath,
@@ -99,7 +100,11 @@ export const toAllureStatus = (status: ManifestStatus): AllureStatus =>
   status === 'failed' || status === 'missing-baseline' ? 'failed' : 'passed';
 
 export type ToAllureResultsOptions = {
-  /** Where the manifest's image paths resolve; defaults to the manifest's `projectRoot`. */
+  /**
+   * The directory the manifest's paths resolve against, when that is not the
+   * directory the manifest was read from. Required for a manifest that was
+   * not read from a file.
+   */
   projectRoot?: string;
   /**
    * Called for a file the manifest lists that cannot be read, is not an image
@@ -197,9 +202,9 @@ const isInside = (root: string, file: string) => {
 };
 
 /** Reads a file of the project; throws when it is not a regular file or a link leads out of the project. */
-const readInProject = (root: string, relative: string) => {
+const readInProject = (root: string, relative: string, boundary: string) => {
   const file = fs.realpathSync(path.join(root, relative));
-  if (!isInside(fs.realpathSync(root), file)) {
+  if (!isInside(fs.realpathSync(boundary), file)) {
     throw new Error('it is a link to a file outside the project');
   }
   if (!fs.statSync(file).isFile()) throw new Error('it is not a file');
@@ -211,7 +216,8 @@ function* allureResultsOf(
   manifest: Manifest,
   opts: ToAllureResultsOptions,
 ): Generator<AllureResultsFile> {
-  const root = opts.projectRoot ?? manifest.projectRoot;
+  const root = baseDirOf(manifest, opts.projectRoot);
+  const boundary = boundaryDirOf(manifest, root);
   const warn =
     opts.onWarning ?? ((message: string) => process.emitWarning(message));
   const seen = new Set<string>();
@@ -225,14 +231,19 @@ function* allureResultsOf(
         );
         return undefined;
       };
-      if (!isSafeRelativePath(relative)) {
-        return leftOut('is not a path inside the project');
+      if (
+        !isSafeRelativePath(relative.replace(/^(\.\.\/)+/, '')) ||
+        !isInside(boundary, path.resolve(root, relative))
+      ) {
+        return leftOut(
+          `is not a path inside the project (${boundary}: the repository of the manifest, or without one the working directory when the manifest is in it)`,
+        );
       }
       if (image && !mimeOf(relative).startsWith('image/')) {
         return leftOut('is not an image');
       }
       try {
-        return readInProject(root, relative);
+        return readInProject(root, relative, boundary);
       } catch (error) {
         return leftOut(`could not be read (${(error as Error).message})`);
       }
@@ -371,10 +382,12 @@ function* allureResultsOf(
  * diff ratio, the limits, the browser and the viewport become parameters, the
  * manifest status a `visualRegression.status` label.
  *
- * The manifest says which files are read: its `projectRoot` and its paths.
- * Only regular files inside the project root are read, and only images for
- * the three image roles, but export a manifest only when you trust where it
- * comes from. Every image is held in memory at once; `writeAllureResults`
+ * The manifest says which files are read: its paths, resolved against the
+ * directory it was read from (or `projectRoot`). Only regular files within
+ * reach of that directory are read (`boundaryDirOf`: the repository it is in,
+ * else the working directory when it is inside it, else the directory
+ * itself), and only images for the three image roles, but export a manifest
+ * only when you trust where it comes from. Every image is held in memory at once; `writeAllureResults`
  * writes a run of any size entry by entry.
  */
 export const toAllureResults = (
@@ -626,7 +639,7 @@ export const fromAllureResults = ({
   );
   const outside = () =>
     new TypeError(
-      `The images folder ${images} is outside the project root ${header.projectRoot}; a manifest only holds paths inside it. Pass \`imagesDir\``,
+      `The images folder ${images} is outside the project root ${header.projectRoot}. Pass \`imagesDir\``,
     );
   const imagesInProject = toProjectRelative(header.projectRoot, images);
   if (imagesInProject !== '' && !isSafeRelativePath(imagesInProject)) {

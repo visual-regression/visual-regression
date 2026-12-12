@@ -2,13 +2,12 @@ import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {
+  boundaryDirOf,
   isSafeRelativePath,
   mergeManifests,
-  projectDirInRepo,
   readManifestFile,
   selectEntries,
   summarize,
-  toRepoPath,
   writeManifestFile,
   type Manifest,
   type ManifestEntry,
@@ -18,11 +17,16 @@ import {
 export type ApproveOptions = {
   /** Manifest files to read (the run may have several). */
   manifests: string[];
-  /** The repository root the paths are applied to; default the working directory. */
+  /**
+   * A repository to apply the manifest's paths to, when the images are not
+   * where the manifest is (a manifest downloaded from CI, applied to a local
+   * checkout). By default the paths resolve against the directory of each
+   * manifest file.
+   */
   repoRoot?: string;
   /** Every entry that needs a human (default), or entries by name (`name` or `name (platform label)`). */
   names?: string[];
-  /** Only entries of this test file (relative to the manifest's project root). */
+  /** Only entries of this test file (as the manifest has it). */
   testFile?: string;
   /** Approve although the baseline or the actual file changed since the run. */
   force?: boolean;
@@ -35,7 +39,12 @@ export type Skipped = { entry: ManifestEntry; reason: string };
 export type ApproveResult = {
   approved: ManifestEntry[];
   skipped: Skipped[];
-  /** Baseline files written, relative to the repository root: what to commit. */
+  /**
+   * Baseline files written: what to commit. Relative to the repository root
+   * (`repoRoot`, else the one the manifest is in), and without one to the
+   * working directory when the manifest is in it, else to the manifest's
+   * directory.
+   */
   files: string[];
   warnings: string[];
   unknown: string[];
@@ -44,26 +53,48 @@ export type ApproveResult = {
 const sha256 = (file: string) =>
   createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
+type Located = {
+  /** The directory the manifest's paths resolve against. */
+  base: string;
+  /** Nothing outside this directory is read, written or deleted; `files` are relative to it. */
+  boundary: string;
+};
+
+const posixRelative = (from: string, to: string) =>
+  path.relative(from, to).split(path.sep).join('/');
+
 /**
- * Where the project of a manifest is, for applying its paths: the directory
- * inside the repository (from `ci.workspace` for a CI run, else from where
- * the project root lies below `repoRoot`) and the directory its paths resolve
- * against. `projectDir` is `null` when the project lies outside the
- * repository root: a manifest copied or moved elsewhere would otherwise
- * make approve rewrite files in a tree the caller did not point it at.
+ * Where the files of the manifest read from `dir` are. By default where the
+ * manifest lies: its paths resolve against its own directory. With
+ * `repoRoot`, in that repository: at the manifest's `projectDir`, else where
+ * the manifest file lies below that root; `undefined` when neither says
+ * where, as approve would otherwise rewrite files in a tree the caller did
+ * not point it at.
  */
-const locateProject = (manifest: Manifest, repoRoot: string) => {
-  if (manifest.ci?.workspace) {
-    return { projectDir: projectDirInRepo(manifest), base: repoRoot };
+const locate = (
+  manifest: Manifest,
+  dir: string,
+  repoRoot: string | undefined,
+): Located | undefined => {
+  if (repoRoot === undefined) {
+    return { base: dir, boundary: boundaryDirOf(manifest, dir) };
   }
-  const relative = path
-    .relative(repoRoot, manifest.projectRoot)
-    .split(path.sep)
-    .join('/');
-  if (relative === '') return { projectDir: '', base: repoRoot };
-  return isSafeRelativePath(relative)
-    ? { projectDir: relative, base: repoRoot }
-    : { projectDir: null, base: repoRoot };
+  const below = posixRelative(repoRoot, dir);
+  const projectDir =
+    manifest.projectDir ??
+    (below === '' || isSafeRelativePath(below) ? below : undefined);
+  return projectDir === undefined
+    ? undefined
+    : { base: path.join(repoRoot, projectDir), boundary: repoRoot };
+};
+
+const isWithin = (boundary: string, file: string) => {
+  const relative = path.relative(boundary, file);
+  return (
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
 };
 
 /**
@@ -73,18 +104,30 @@ const locateProject = (manifest: Manifest, repoRoot: string) => {
  */
 export const approve = ({
   manifests,
-  repoRoot = process.cwd(),
+  repoRoot,
   names,
   testFile,
   force = false,
   dryRun = false,
 }: ApproveOptions): ApproveResult => {
-  const root = path.resolve(repoRoot);
-  const sources = manifests.map((file) => ({
-    file,
-    label: file,
-    manifest: readManifestFile(file),
-  }));
+  const root = repoRoot === undefined ? undefined : path.resolve(repoRoot);
+  const sources = manifests.map((file) => {
+    const original = readManifestFile(file);
+    const located = locate(original, path.dirname(path.resolve(file)), root);
+    return {
+      file,
+      label: file,
+      located,
+      original,
+      // merged by where its files really are, so that what is out of reach is told apart
+      manifest: located
+        ? {
+            ...original,
+            projectDir: posixRelative(located.boundary, located.base),
+          }
+        : original,
+    };
+  });
   const run = mergeManifests(sources);
   const picked = selectEntries(run, names ? { names } : 'all');
   const explicit = names !== undefined;
@@ -107,34 +150,46 @@ export const approve = ({
   for (const m of chosen) {
     const { entry, source } = m;
     if (m.unapprovableReason) {
-      skip(m, `cannot be approved: ${m.unapprovableReason}`);
+      skip(
+        m,
+        m.unapprovableReason.includes('outside the repository')
+          ? `cannot be approved: ${m.unapprovableReason} (${source.located?.boundary ?? root}); run approve from a directory that holds the manifest and its images, or inside their repository`
+          : `cannot be approved: ${m.unapprovableReason}`,
+      );
       continue;
     }
     if (!explicit && m.collidesWith.length > 0) {
       skip(m, 'writes the same baseline as another entry; name one to approve');
       continue;
     }
-    const { projectDir, base } = locateProject(source.manifest, root);
-    if (projectDir === null) {
+    const { located } = source;
+    if (!located) {
       skip(
         m,
-        `the project root ${source.manifest.projectRoot} is outside the repository root ${root}; run from the repository root or pass --repo-root`,
+        `the manifest ${source.file} is outside the repository root ${root} and does not say where it belongs in it (no \`projectDir\`); leave --repo-root out to approve the files next to the manifest`,
       );
       continue;
     }
+    const { base, boundary } = located;
     if (!entry.images.actual.path) {
       skip(m, 'the run kept no actual image for it');
       continue;
     }
-    const actualRepo = toRepoPath(projectDir, entry.images.actual.path);
-    const baselineRepo = toRepoPath(projectDir, entry.images.baseline.path);
-    if (!actualRepo || !baselineRepo) {
+    const resolve = (relative: string | null) => {
+      // an absolute path in a manifest is never followed
+      if (relative === null || /^([\\/]|[a-zA-Z]:)|\\/.test(relative)) {
+        return null;
+      }
+      const file = path.resolve(base, relative);
+      return isWithin(boundary, file) ? file : null;
+    };
+    const actual = resolve(entry.images.actual.path);
+    const baseline = resolve(entry.images.baseline.path);
+    if (!actual || !baseline) {
       skip(m, 'its paths are outside the repository');
       continue;
     }
-    const actual = path.join(base, actualRepo);
-    const baseline = path.join(base, baselineRepo);
-    const diffRepo = toRepoPath(projectDir, entry.images.diff.path);
+    const diff = resolve(entry.images.diff.path);
 
     if (!fs.existsSync(actual)) {
       skip(m, 'the actual image is gone');
@@ -165,7 +220,7 @@ export const approve = ({
       fs.mkdirSync(path.dirname(baseline), { recursive: true });
       fs.copyFileSync(actual, baseline);
       fs.rmSync(actual, { force: true });
-      if (diffRepo) fs.rmSync(path.join(base, diffRepo), { force: true });
+      if (diff) fs.rmSync(diff, { force: true });
       Object.assign(entry, {
         status: 'approved',
         images: {
@@ -186,13 +241,13 @@ export const approve = ({
       changed.add(source);
     }
     result.approved.push(entry);
-    result.files.push(baselineRepo);
+    result.files.push(posixRelative(boundary, baseline));
   }
 
-  for (const { file, manifest } of changed) {
-    manifest.summary = summarize(manifest.entries);
-    manifest.updatedAt = new Date().toISOString();
-    writeManifestFile(file, manifest);
+  for (const { file, original } of changed) {
+    original.summary = summarize(original.entries);
+    original.updatedAt = new Date().toISOString();
+    writeManifestFile(file, original);
   }
   return result;
 };

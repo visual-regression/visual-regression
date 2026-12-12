@@ -113,7 +113,7 @@ export const manifest = (
   specVersion: MANIFEST_SPEC_VERSION,
   createdAt: '2026-09-22T10:00:00.000Z',
   updatedAt: '2026-09-22T10:03:00.000Z',
-  projectRoot: '/home/runner/work/r/r',
+  projectDir: '',
   host: { os: { name: 'linux', release: '6.8.0' }, arch: 'x64' },
   ci: {
     provider: 'github',
@@ -129,7 +129,6 @@ export const manifest = (
     },
     buildId: '555',
     runAttempt: '1',
-    workspace: '/home/runner/work/r/r',
   },
   tool: {
     name: '@pixsame/cypress-plugin-visual-regression-diff',

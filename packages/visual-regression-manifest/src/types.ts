@@ -69,7 +69,7 @@ export type ManifestSubject = {
 };
 
 export type ManifestImage = {
-  /** Path relative to `Manifest.projectRoot` with `/` separators; `null` when the file no longer exists. */
+  /** Path relative to the directory of the manifest file, `/` separators; `null` when the file no longer exists. */
   path: string | null;
   width?: number;
   height?: number;
@@ -81,7 +81,7 @@ export type ManifestImage = {
 export type ManifestAttachment = {
   name: string;
   contentType: string;
-  /** Relative to `Manifest.projectRoot` with `/` separators. */
+  /** Relative to the directory of the manifest file, `/` separators. */
   path: string;
   attachmentId?: string;
   extra?: ManifestExtra;
@@ -204,7 +204,7 @@ export type ManifestEntry = {
    * writer cannot tell which.
    */
   test?: {
-    /** Test file path relative to `Manifest.projectRoot` with `/` separators. */
+    /** Test file path relative to the directory of the manifest file, `/` separators. */
     filePath: string;
     /** Describe blocks and test title, outermost first. */
     titlePath: string[];
@@ -310,8 +310,6 @@ export type ManifestCi = {
   job?: string;
   jobId?: string;
   serverUrl?: string;
-  /** Absolute path of the checked-out repository on the CI machine. */
-  workspace?: string;
 };
 
 /**
@@ -322,9 +320,9 @@ export type ManifestRunner = {
   name: string;
   version?: string;
   baseUrl?: string | null;
-  /** Test files of the run relative to `Manifest.projectRoot`, when known up front. */
+  /** Test files of the run relative to the directory of the manifest file, when known up front. */
   specs?: string[];
-  /** Config file path relative to `Manifest.projectRoot` with `/` separators. */
+  /** Config file path relative to the directory of the manifest file, `/` separators. */
   configFile?: string;
   extra?: ManifestExtra;
 };
@@ -339,8 +337,12 @@ export type Manifest = {
   createdAt: string;
   /** ISO 8601, when the file was last written. */
   updatedAt: string;
-  /** Absolute path all relative paths in the manifest resolve against. */
-  projectRoot: string;
+  /**
+   * Path of the directory that holds the manifest file, inside the
+   * repository: `/` separators, `''` for the repository root. Absent when the
+   * writer could not tell where the repository starts.
+   */
+  projectDir?: string;
   /**
    * The machine that ran the tests.
    */

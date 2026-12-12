@@ -49,10 +49,10 @@ A trimmed manifest with one failed comparison. The block is annotated for readin
 ```jsonc
 {
   "reportFormat": "visual-regression-manifest",
-  "specVersion": "1.0.0-beta.2",
+  "specVersion": "1.0.0-beta.3",
   "createdAt": "2026-09-22T10:00:00.000Z",
   "updatedAt": "2026-09-22T10:03:12.481Z",
-  "projectRoot": "/home/runner/work/app/app", // every relative path below resolves against it
+  "projectDir": "", // where the directory of this file is in the repository; every path below is relative to that directory
   "host": {
     "os": { "name": "linux", "release": "6.8.0-1021-azure" },
     "arch": "x64",
@@ -72,7 +72,6 @@ A trimmed manifest with one failed comparison. The block is annotated for readin
     "buildName": "CI",
     "buildUrl": "https://github.com/acme/app/actions/runs/1234567890/attempts/1",
     "runAttempt": "1",
-    "workspace": "/home/runner/work/app/app", // the checkout directory
   },
   "tool": {
     "name": "@pixsame/cypress-plugin-visual-regression-diff",
@@ -174,7 +173,8 @@ All of these are optional. A missing `maxDiffRatio` means the writer does not kn
 
 Every writer and reader follows these:
 
-- Paths are relative to `projectRoot` with `/` separators and may point outside the project (`../…`). `projectRoot` is the tested project, not necessarily the repository root: `ci.workspace` is the checkout directory.
+- Every path is relative to the directory of the manifest file, with `/` separators, and may start with `../`. A manifest holds no absolute path of the machine that wrote it, so the file and its images can be moved together (a CI artifact, another checkout) and still be read. A reader resolves the paths against the directory it read the file from.
+- `projectDir` is where that directory is inside the repository (`""` for the repository root): joined with it, a path of the manifest is a path in the repository, which is what a tool that commits approved baselines needs. A writer leaves it out when it cannot tell where the repository starts.
 - `failed` and `missing-baseline` need a human. Copying `images.actual.path` over `images.baseline.path` approves them. `baselineWritten` says whether the working tree changed, whatever the status. `summary.needsHuman` counts them, so a consumer can decide without reading the entries.
 - `tool` wrote the file, `runner` ran the tests. A test-runner plugin reports itself as `tool` and the test runner as `runner`, a converter reports itself as `tool` and the tool it converted from as `runner`. A writer that does not know what ran the tests leaves `runner` out.
 - A field is required only when every writer can know it, and what is one tool's configuration lives under that tool's own key: the writer's under `tool.config`, the runner's under `runner.extra` in a key named after the runner, the comparison engine's under `comparison.options`, and anything else of an entry under its `extra` in a key named after the tool.
@@ -193,13 +193,13 @@ Every writer and reader follows these:
 
 ### Versioning and stability
 
-The format is at version `1.0.0-beta.2`. Writers put that into `specVersion` (the `MANIFEST_SPEC_VERSION` export), and the schema of major version 1 is the one published at `/schema/v1.json`.
+The format is at version `1.0.0-beta.3`. Writers put that into `specVersion` (the `MANIFEST_SPEC_VERSION` export), and the schema of major version 1 is the one published at `/schema/v1.json`.
 
 - Every change to the shape bumps `specVersion`, also between two pre-releases.
 - A reader of a stable version accepts every version with the same major. The major is bumped on breaking changes only.
 - A pre-release version is read only by the release that writes it. The reader and the validator of this package refuse a manifest of any other pre-release, and of any other major, with one error that names both versions (`specVersionMismatch` is the check on its own).
 - A reader ignores keys it does not know, so a field can be added without breaking it.
-- `1.0.0-beta.2` is a pre-release: the format has not been declared stable, and no list of fields that are frozen until `1.0.0` exists yet. Until then the shape can change between pre-releases of the package, so read a manifest with the reader and the viewer of the release that wrote it, pin the package version if you depend on the exact shape, and follow or join the discussion in the repository ([Status and contributing](#status-and-contributing)).
+- `1.0.0-beta.3` is a pre-release: the format has not been declared stable, and no list of fields that are frozen until `1.0.0` exists yet. Until then the shape can change between pre-releases of the package, so read a manifest with the reader and the viewer of the release that wrote it, pin the package version if you depend on the exact shape, and follow or join the discussion in the repository ([Status and contributing](#status-and-contributing)).
 
 ## Command line
 
@@ -216,7 +216,7 @@ npx visual-regression-manifest convert lost-pixel
 npx visual-regression-viewer .
 ```
 
-The manifest is written to `visual-regression-manifest.<tool>.json` in the project root, next to the images it lists, which is where [the viewer](https://visual-regression.dev/viewer) looks for them. `-o <dir>` writes it into another folder and `-o <file>.json` to that file. `-p, --project-root <dir>` names the project when you are not in it.
+The manifest is written to `visual-regression-manifest.<tool>.json` in the project root. `-o <dir>` writes it into another folder and `-o <file>.json` to that file; its paths are relative to the folder it is written into, so [the viewer](https://visual-regression.dev/viewer) finds the images from wherever the file is. `-p, --project-root <dir>` names the project when you are not in it.
 
 | `convert <tool>`            | Converts                                                                  | Reads                                                  | Flags besides `-p`, `-o`, `--options`                                    |
 | --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -242,7 +242,7 @@ The flags are the options of the converters, described [for each tool](#converti
 npx visual-regression-manifest convert lost-pixel --options '{"baselineDir":"shots/baseline"}'
 ```
 
-A report has to lie inside the project root, as the manifest only holds paths relative to it. The command exits with 1 and prints the reason when it cannot convert.
+A report has to lie inside the project root. The command exits with 1 and prints the reason when it cannot convert.
 
 ### Exporting
 
@@ -261,7 +261,7 @@ npx visual-regression-manifest export junit visual-regression-manifest.json -o r
 | `allure` | [Allure results](#allure), next to the ones in the folder | `allure-results`              |
 | `junit`  | one [JUnit XML](#junit-xml) file                          | `visual-regression-junit.xml` |
 
-Both write into the current directory unless `-o` says otherwise. The Allure export reads the images from the `projectRoot` the manifest records; when the manifest comes from another machine (a downloaded CI artifact), `-p, --project-root <dir>` says where they are now. The JUnit export reads no images and takes no `-p`; its options (`name`, `attachmentPaths`) go into `--options` as a JSON object.
+Both write into the current directory unless `-o` says otherwise. The Allure export reads the images from where the manifest's paths point, starting at the directory of the manifest file; when the images are somewhere else (a manifest downloaded without them), `-p, --project-root <dir>` says which directory the paths resolve against. The JUnit export reads no images and takes no `-p`; its options (`name`, `attachmentPaths`) go into `--options` as a JSON object.
 
 ## Converting from other tools
 
@@ -518,11 +518,11 @@ import { fromCtrf } from 'visual-regression-manifest';
 
 const manifest = fromCtrf(
   JSON.parse(fs.readFileSync('ctrf-report.json', 'utf8')),
-  { lenient: true, projectRoot: process.cwd() }, // both only for reports `toCtrf` did not write
+  { lenient: true, projectRoot: process.cwd() }, // both only for reports `toCtrf` did not write; projectRoot is where the manifest will be written
 );
 ```
 
-A report made by `toCtrf` comes back as the manifest it was made from, apart from the entry order, which is re-sorted, and the summary, which is recomputed. From a report of another reporter (`{ lenient: true, projectRoot }`), the converter takes the three images from attachments named or tagged `baseline`/`expected`, `actual` and `diff`, and the status from `rawStatus` or from which images exist; absolute paths become relative to `projectRoot`; one outside it has no safe relative form, so it is left out with a warning (`onWarning`, default `process.emitWarning`) and a test whose baseline is outside is skipped. A test without a baseline attachment has no entry, and a baseline the run just wrote looks like a failed comparison: a plain CTRF report cannot tell them apart.
+A report made by `toCtrf` comes back as the manifest it was made from, apart from the entry order, which is re-sorted, and the summary, which is recomputed. Its paths stay relative to the directory of the manifest it was made from, so write the manifest there (or pass it through `rebaseManifest`). From a report of another reporter (`{ lenient: true, projectRoot }`), the converter takes the three images from attachments named or tagged `baseline`/`expected`, `actual` and `diff`, and the status from `rawStatus` or from which images exist; absolute paths become relative to `projectRoot`, the directory the manifest will be written into (a report with an absolute path and no `projectRoot` is refused); one outside it is left out with a warning (`onWarning`, default `process.emitWarning`) and a test whose baseline is outside is skipped. A test without a baseline attachment has no entry, and a baseline the run just wrote looks like a failed comparison: a plain CTRF report cannot tell them apart.
 
 ### Plain image files
 
@@ -571,7 +571,7 @@ const same = fromCtrf(JSON.parse(fs.readFileSync('ctrf-report.json', 'utf8')));
 | `host.os.name`, `release`, `version`                                                                            | `environment.osPlatform`, `osRelease`, `osVersion`                                             |
 | the rest of `ci` and `host`                                                                                     | `environment.extra.visualRegression.{ci, host}`                                                |
 | `tool.config`                                                                                                   | `results.tool.extra.visualRegression.config`                                                   |
-| `specVersion`, `projectRoot`, `runner`, `target`                                                                | `results.extra.visualRegression`                                                               |
+| `specVersion`, `projectDir`, `runner`, `target`                                                                 | `results.extra.visualRegression`                                                               |
 | entry `name`, `test.titlePath`, `test.filePath`, `message`, `duration`, `test.retry`                            | `test.name`, `suite`, `filePath`, `message`, `duration`, `retries`                             |
 | `status`                                                                                                        | `test.status` (via the [status table](#statuses)) and `test.rawStatus` (verbatim)              |
 | `recordedAt`                                                                                                    | `test.stop` (and `start` when `duration` is known)                                             |
@@ -612,7 +612,7 @@ writeAllureResults('allure-results', manifest);
 
 The images are embedded in the attachment, so the results folder stands on its own. The files are added to whatever results the folder holds, and an entry always gets the same file names: exporting a run again overwrites its own files, but the files of entries that are gone stay until you empty the folder. `toAllureResults` gives the same files in memory, all at once; use `writeAllureResults` for a run with many or large images.
 
-The manifest says which files are read (its `projectRoot` and its paths), so export a manifest only when you trust where it comes from. The export reads regular files inside the project root and nothing else: a file that cannot be read, is not an image where one is due, or lies outside the project (by its path or through a link) is left out with a warning (`onWarning`, default `process.emitWarning`). `projectRoot` says where the images are when that is not the manifest's own `projectRoot`. Everything else in the manifest (hashes, renderer, CI, the tool's configuration) has no place in Allure results and is not written.
+The manifest says which files are read (its paths, resolved against the directory it was read from), so export a manifest only when you trust where it comes from. The export reads regular files inside the repository that directory is in (by the manifest's `projectDir`, else by the closest `.git`), without one inside the working directory when the manifest is in it, else inside that directory alone (`boundaryDirOf`), and nothing else: a file that cannot be read, is not an image where one is due, or lies outside (by its path or through a link) is left out with a warning (`onWarning`, default `process.emitWarning`). The option `projectRoot` names the directory the paths resolve against when the images are not where the manifest file is; a manifest that was not read with `readManifestFile` (parsed JSON, a copy) needs it, and is refused without it. Everything else in the manifest (hashes, renderer, CI, the tool's configuration) has no place in Allure results and is not written.
 
 Reading an Allure results folder is [`fromAllureResults`](#allure-results).
 
@@ -634,7 +634,7 @@ fs.writeFileSync('visual-regression-junit.xml', toJUnit(manifest));
 - The images are `[[ATTACHMENT|path]]` lines in `<system-out>`, the convention GitLab and the Jenkins JUnit Attachments plugin read. The diff comes first, then the actual image, then the baseline, and nothing says which is which. A reader copies the files these lines name, so a path that leaves the project is never written.
 - The test cases carry `<properties>` and a `file` attribute, which lenient readers accept and a strict JUnit schema does not.
 
-`attachmentPaths` chooses the paths: `'repository'` (the default) writes them relative to the repository root, which GitLab expects, and falls back to the project root when the manifest does not know the repository; `'absolute'` writes them under the manifest's `projectRoot`, which Jenkins expects; `false` leaves the lines out. `name` names the root `<testsuites>` (default: the manifest's `tool.name`). An entry without a test goes into a suite named after the runner, or after the tool when the manifest names no runner.
+`attachmentPaths` chooses the paths: `'repository'` (the default) writes them relative to the repository root, which GitLab expects, and as the manifest has them when it has no `projectDir`; `'absolute'` writes them under the directory the manifest was read from (or the `projectRoot` option), which Jenkins expects; `false` leaves the lines out. `name` names the root `<testsuites>` (default: the manifest's `tool.name`). An entry without a test goes into a suite named after the runner, or after the tool when the manifest names no runner.
 
 ## Writing manifests
 
@@ -649,7 +649,7 @@ import {
 const writer = new ManifestWriter(
   `output/${getManifestFileName('my-runner')}`,
   {
-    projectRoot: process.cwd(),
+    projectRoot: process.cwd(), // what the paths you record are relative to; not written into the file
     tool: { name: 'my-visual-plugin', version: '1.0.0' }, // what writes the file
     // ...and its configuration, verbatim: tool: { ..., config: { maxDiffRatio: 0.01 } }
     runner: { name: 'my-runner', version: '2.0.0' }, // what runs the tests; what only it knows goes under `extra`
@@ -658,7 +658,7 @@ const writer = new ManifestWriter(
       browser: { name: 'chromium', version: '130' },
       viewport: { width: 1280, height: 720 },
     }, // what the screenshots of this run show
-    // host and ci are detected (GitHub Actions, GitLab CI) unless given
+    // host, ci and projectDir are detected (GitHub Actions, GitLab CI, the closest .git) unless given
   },
 );
 
@@ -690,7 +690,7 @@ writer.dropTestFile('e2e/home.spec.ts'); // before re-running a file in an inter
 writer.reset(); // start of a run: forget everything, delete the file
 ```
 
-`ManifestBuilder` is the same without the file (`toJSON()` gives the manifest), and `writeManifestFile` is the atomic write on its own. The writer computes project-relative paths, `null`s images that do not exist, hashes the ones that do, derives a `native` renderer from the browser of the entry's effective target, keeps `summary` up to date and sorts entries by test file and name.
+`ManifestBuilder` is the same without the file (`toJSON()` gives the manifest), and `writeManifestFile` is the atomic write on its own. The paths you record are absolute or relative to `projectRoot`; the writer turns them into paths relative to the directory of its file, wherever that is. A builder does the same for `manifestDir`, the directory the manifest will be written into (default: `projectRoot`), and `writeManifestFile` refuses a manifest whose paths are relative to another directory than the one it is asked to write into: `rebaseManifest(manifest, fromDir, toDir)` rewrites the paths for the new place. The writer `null`s images that do not exist, hashes the ones that do, derives a `native` renderer from the browser of the entry's effective target, keeps `summary` up to date and sorts entries by test file and name.
 
 ## Reading manifests
 
@@ -727,6 +727,8 @@ try {
 
 `parseManifest` validates against the shipped schema with a small built-in interpreter (cross-checked against Ajv in the test suite); `validateManifest` returns the issues without throwing and `isManifest` is the type guard. Unknown keys pass through untouched. A manifest of a format version this package does not read is refused with one issue that names both versions ([Versioning and stability](#versioning-and-stability)).
 
+The paths of a manifest are relative to the directory of its file. `readManifestFile` and `readManifestFiles` remember that directory (`manifestDirOf(manifest)`), and the exports that read files use it. A manifest from `parseManifest` has no directory: pass `projectRoot` to those exports.
+
 An entry states only the part of `target` that differs from the run's, so read it through `effectiveTarget`:
 
 ```ts
@@ -752,7 +754,7 @@ const run = mergeManifests(
 
 run.counts; // { passed: 40, failed: 2, 'missing-baseline': 1, created: 0, updated: 0, approved: 0 }
 run.needsHuman; // the failed and missing-baseline entries
-run.warnings; // manifests written for another commit/run/repository, renderer fallbacks, unapprovable project roots
+run.warnings; // manifests written for another commit/run/repository, renderer fallbacks
 for (const {
   entry,
   target, // the entry's effective target
@@ -761,7 +763,8 @@ for (const {
   unapprovableReason,
   collidesWith,
 } of run.needsHuman) {
-  // repoPaths: baseline/actual/diff relative to the repository root (`null` when they escape it)
+  // repoPaths: baseline/actual/diff relative to the repository root, from the manifest's `projectDir`
+  // (`null` when they escape it); `projectRootHint` is the `projectDir` of a manifest that has none
   // keyHash: a short stable id for buttons and commands
   // collidesWith: other entries writing the same baseline file (two targets, one path)
 }
@@ -776,33 +779,33 @@ Any object with a `manifest` property is a source; extra properties (an artifact
 
 Everything is exported from the package root; the schema is also at `visual-regression-manifest/schema.json`.
 
-| export                                                                                                                                                                                                                                        | purpose                                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `manifestSchema`, `./schema.json`                                                                                                                                                                                                             | the JSON Schema                                                       |
-| `Manifest`, `ManifestEntry`, `ManifestStatus`, `ManifestCi`, `ManifestRunner`, ...                                                                                                                                                            | the types                                                             |
-| `MANIFEST_REPORT_FORMAT`, `MANIFEST_SPEC_VERSION`, `MANIFEST_FILE_PREFIX`, `MANIFEST_FILE_GLOB`, `getManifestFileName`, `isManifestFileName`, `IMAGE_SUFFIX`                                                                                  | the format's constants and naming conventions                         |
-| `MANIFEST_STATUSES`, `NEEDS_HUMAN_STATUSES`, `needsHuman`, `summarize`, `countByStatus`                                                                                                                                                       | status vocabulary and counts                                          |
-| `parseManifest`, `parseManifestJson`, `validateManifest`, `isManifest`, `ManifestParseError`, `validateAgainst`, `specVersionMismatch`                                                                                                        | validation                                                            |
-| `readManifestFile`, `readManifestFiles`, `findManifestFiles`                                                                                                                                                                                  | files                                                                 |
-| `effectiveTarget`                                                                                                                                                                                                                             | the target of an entry: the run's, with what the entry states over it |
-| `mergeManifests`, `selectEntries`, `entryKey`, `keyHash`, `targetLabel`, `rendererLabel`                                                                                                                                                      | merging                                                               |
-| `projectDirInRepo`, `toRepoPath`, `toProjectRelative`, `resolveInProject`, `isSafeRelativePath`, `toPosix`                                                                                                                                    | path helpers for writers and approval tools                           |
-| `ManifestWriter`, `ManifestBuilder`, `writeManifestFile`, `createManifestHeader`, `DEFAULT_TOOL`                                                                                                                                              | writing                                                               |
-| `detectHost`, `nativeRenderer`, `hashesOf`, `compareEntries`, `nameFromImagePath`, `actualSiblingOf`, `baselineSiblingOf`, `diffSiblingOf`                                                                                                    | what the writer fills in, for code that builds entries itself         |
-| `detectCi`                                                                                                                                                                                                                                    | the `ci` block from environment variables (GitHub Actions, GitLab CI) |
-| `maxRatioFrom`, `entryLimits`                                                                                                                                                                                                                 | a ratio and a pixel-count limit as one `maxDiffRatio`                 |
-| `readPngSize`                                                                                                                                                                                                                                 | width and height from a PNG header                                    |
-| `fromPlaywrightReport`, `fromVitestScreenshots`, `fromJestImageSnapshots`, `fromCypressVisualRegression`, `fromCypressImageDiff`, `fromBackstopReport`, `fromRoborazziResults`, `fromRegCli`, `fromLostPixel`, `fromLoki`, `fromImageTriples` | [converters from other tools](#converting-from-other-tools)           |
-| `inferStatus`, `parseVitestScreenshotName`, `lokiSlug`, `DEFAULT_SNAPSHOT_PATH_TEMPLATE`                                                                                                                                                      | helpers of those converters                                           |
-| `toCtrf`, `fromCtrf`, `toCtrfStatus`, `EXTRA_NAMESPACE`                                                                                                                                                                                       | [CTRF](#ctrf)                                                         |
-| `toAllureResults`, `writeAllureResults`, `fromAllureResults`, `toAllureStatus`, `ALLURE_IMAGE_DIFF_TYPE`, `ALLURE_STATUS_LABEL`                                                                                                               | [Allure results](#allure)                                             |
-| `toJUnit`                                                                                                                                                                                                                                     | [JUnit XML](#junit-xml)                                               |
+| export                                                                                                                                                                                                                                        | purpose                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `manifestSchema`, `./schema.json`                                                                                                                                                                                                             | the JSON Schema                                                            |
+| `Manifest`, `ManifestEntry`, `ManifestStatus`, `ManifestCi`, `ManifestRunner`, ...                                                                                                                                                            | the types                                                                  |
+| `MANIFEST_REPORT_FORMAT`, `MANIFEST_SPEC_VERSION`, `MANIFEST_FILE_PREFIX`, `MANIFEST_FILE_GLOB`, `getManifestFileName`, `isManifestFileName`, `IMAGE_SUFFIX`                                                                                  | the format's constants and naming conventions                              |
+| `MANIFEST_STATUSES`, `NEEDS_HUMAN_STATUSES`, `needsHuman`, `summarize`, `countByStatus`                                                                                                                                                       | status vocabulary and counts                                               |
+| `parseManifest`, `parseManifestJson`, `validateManifest`, `isManifest`, `ManifestParseError`, `validateAgainst`, `specVersionMismatch`                                                                                                        | validation                                                                 |
+| `readManifestFile`, `readManifestFiles`, `findManifestFiles`, `manifestDirOf`, `boundaryDirOf`                                                                                                                                                | files, the directory a manifest was read from, how far its paths may reach |
+| `effectiveTarget`                                                                                                                                                                                                                             | the target of an entry: the run's, with what the entry states over it      |
+| `mergeManifests`, `selectEntries`, `entryKey`, `keyHash`, `targetLabel`, `rendererLabel`                                                                                                                                                      | merging                                                                    |
+| `projectDirInRepo`, `detectProjectDir`, `toRepoPath`, `toProjectRelative`, `resolveInProject`, `isSafeRelativePath`, `toPosix`, `rebaseManifest`                                                                                              | path helpers for writers and approval tools                                |
+| `ManifestWriter`, `ManifestBuilder`, `writeManifestFile`, `createManifestHeader`, `DEFAULT_TOOL`                                                                                                                                              | writing                                                                    |
+| `detectHost`, `nativeRenderer`, `hashesOf`, `compareEntries`, `nameFromImagePath`, `actualSiblingOf`, `baselineSiblingOf`, `diffSiblingOf`                                                                                                    | what the writer fills in, for code that builds entries itself              |
+| `detectCi`                                                                                                                                                                                                                                    | the `ci` block from environment variables (GitHub Actions, GitLab CI)      |
+| `maxRatioFrom`, `entryLimits`                                                                                                                                                                                                                 | a ratio and a pixel-count limit as one `maxDiffRatio`                      |
+| `readPngSize`                                                                                                                                                                                                                                 | width and height from a PNG header                                         |
+| `fromPlaywrightReport`, `fromVitestScreenshots`, `fromJestImageSnapshots`, `fromCypressVisualRegression`, `fromCypressImageDiff`, `fromBackstopReport`, `fromRoborazziResults`, `fromRegCli`, `fromLostPixel`, `fromLoki`, `fromImageTriples` | [converters from other tools](#converting-from-other-tools)                |
+| `inferStatus`, `parseVitestScreenshotName`, `lokiSlug`, `DEFAULT_SNAPSHOT_PATH_TEMPLATE`                                                                                                                                                      | helpers of those converters                                                |
+| `toCtrf`, `fromCtrf`, `toCtrfStatus`, `EXTRA_NAMESPACE`                                                                                                                                                                                       | [CTRF](#ctrf)                                                              |
+| `toAllureResults`, `writeAllureResults`, `fromAllureResults`, `toAllureStatus`, `ALLURE_IMAGE_DIFF_TYPE`, `ALLURE_STATUS_LABEL`                                                                                                               | [Allure results](#allure)                                                  |
+| `toJUnit`                                                                                                                                                                                                                                     | [JUnit XML](#junit-xml)                                                    |
 
 ## Status and contributing
 
 The manifest is a proposed standard, not an official one: an open, MIT-licensed format with a JSON Schema, this reference library and converters, maintained by the [pixsame](https://pixsame.com) team in the [visual-regression](https://github.com/visual-regression/visual-regression) repository and meant to stay useful to every visual regression tool.
 
-- The format is at `1.0.0-beta.2`, a pre-release: see [Versioning and stability](#versioning-and-stability).
+- The format is at `1.0.0-beta.3`, a pre-release: see [Versioning and stability](#versioning-and-stability).
 - The pixsame Cypress plugin writes it; for other tools this package [converts](#converting-from-other-tools) their output.
 - It is built on CTRF, which has no fields for a screenshot comparison yet. The proposal to add them upstream is drafted in [`docs/ctrf-proposal.md`](https://github.com/visual-regression/visual-regression/blob/main/packages/visual-regression-manifest/docs/ctrf-proposal.md).
 

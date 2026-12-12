@@ -124,7 +124,7 @@ const manifestFor = (rs: DemoResult[]) => {
     specVersion: data.specVersion,
     createdAt: now,
     updatedAt: now,
-    projectRoot: '/home/runner/work/shop/shop',
+    projectDir: '',
     host: { os: { name: 'linux', version: 'ubuntu-24.04' }, arch: 'x64' },
     ci: {
       provider: 'github',
