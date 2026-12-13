@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The comparison list: one row per tool, each row opens to the details and
-// the sources behind its claims. With `costs`, rows also carry the estimate.
+// the sources behind its claims. With `costs`, rows end in a price column.
 import type { Collections } from '@nuxt/content';
 
 type Tool = Collections['tools'];
 const props = defineProps<{
   tools: Tool[];
-  // by tool slug; absent while the cost estimate is switched off
+  // by tool slug; absent while prices are hidden
   costs?: Record<string, CostRow>;
 }>();
 
@@ -53,70 +53,82 @@ const REPO_EDIT =
       >
         <button
           type="button"
-          class="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-elevated/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          class="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-elevated/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
           :aria-expanded="isOpen(slug)"
           :aria-controls="`${anchor}-details`"
           @click="toggle(slug)"
         >
-          <UIcon
-            name="i-lucide-chevron-down"
-            class="-ml-1 size-4 shrink-0 self-center text-muted transition-transform"
-            :class="isOpen(slug) ? 'rotate-180' : ''"
-            aria-hidden="true"
-          />
-          <span class="font-medium text-highlighted">{{ t.name }}</span>
-          <UBadge
-            v-if="t.discontinued"
-            color="error"
-            variant="subtle"
-            size="sm"
-            class="-ml-1.5"
-            >unmaintained</UBadge
-          >
-          <UBadge
-            v-if="slug === SITE_TEAM_TOOL"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            class="-ml-1.5"
-            >{{ SITE_TEAM_TAG }}</UBadge
-          >
-          <span v-if="!t.openSource" class="-ml-1.5 text-xs text-muted"
-            >proprietary</span
-          >
-          <span class="text-xs text-muted"
-            >{{ toolLabel('category', t.category) }} · {{ hostingLabel(t) }} ·
-            {{ toolLabel('pricingModel', t.pricingModel) }}</span
-          >
           <span
-            class="ml-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted"
+            class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1"
           >
-            <span v-if="cost">
-              Estimate per month
-              <strong class="text-sm font-medium text-highlighted">{{
-                cost.view.price
-              }}</strong>
+            <UIcon
+              name="i-lucide-chevron-down"
+              class="-ml-1 size-4 shrink-0 self-center text-muted transition-transform"
+              :class="isOpen(slug) ? 'rotate-180' : ''"
+              aria-hidden="true"
+            />
+            <span class="font-medium text-highlighted">{{ t.name }}</span>
+            <UBadge
+              v-if="t.discontinued"
+              color="error"
+              variant="subtle"
+              size="sm"
+              class="-ml-1.5"
+              >unmaintained</UBadge
+            >
+            <UBadge
+              v-if="slug === SITE_TEAM_TOOL"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              class="-ml-1.5"
+              >{{ SITE_TEAM_TAG }}</UBadge
+            >
+            <span v-if="!t.openSource" class="-ml-1.5 text-xs text-muted"
+              >proprietary</span
+            >
+            <span class="text-xs text-muted"
+              >{{ toolLabel('category', t.category) }} · {{ hostingLabel(t) }} ·
+              {{ toolLabel('pricingModel', t.pricingModel) }}</span
+            >
+            <span
+              class="ml-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted"
+            >
+              <span>
+                {{ TOOL_FIELDS.machineReadableResults }}
+                <UBadge
+                  :color="resultsColor(t.machineReadableResults)"
+                  variant="subtle"
+                  size="sm"
+                  >{{
+                    toolLabel(
+                      'machineReadableResults',
+                      t.machineReadableResults,
+                    )
+                  }}</UBadge
+                >
+              </span>
+              <span>
+                {{ TOOL_FIELDS.manifestSupport }}
+                <UBadge
+                  :color="manifestColor(t.manifestSupport)"
+                  variant="subtle"
+                  size="sm"
+                  >{{ toolLabel('manifestSupport', t.manifestSupport) }}</UBadge
+                >
+              </span>
             </span>
-            <span>
-              {{ TOOL_FIELDS.machineReadableResults }}
-              <UBadge
-                :color="resultsColor(t.machineReadableResults)"
-                variant="subtle"
-                size="sm"
-                >{{
-                  toolLabel('machineReadableResults', t.machineReadableResults)
-                }}</UBadge
-              >
-            </span>
-            <span>
-              {{ TOOL_FIELDS.manifestSupport }}
-              <UBadge
-                :color="manifestColor(t.manifestSupport)"
-                variant="subtle"
-                size="sm"
-                >{{ toolLabel('manifestSupport', t.manifestSupport) }}</UBadge
-              >
-            </span>
+          </span>
+          <span v-if="cost" class="w-28 shrink-0 text-right sm:w-36">
+            <strong
+              class="block text-base font-semibold leading-tight text-highlighted"
+              >{{ cost.view.short }}</strong
+            >
+            <span
+              v-if="cost.view.shortNote"
+              class="block text-xs leading-snug text-muted"
+              >{{ cost.view.shortNote }}</span
+            >
           </span>
         </button>
         <div

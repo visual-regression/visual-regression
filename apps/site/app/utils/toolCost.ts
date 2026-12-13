@@ -177,22 +177,25 @@ const planCandidate = (
 };
 
 const SORT_GROUPS: Record<Estimate['kind'], number> = {
-  plan: 0,
-  from: 0,
-  custom: 1,
-  free: 2,
-  pixsame: 2,
+  free: 0,
+  pixsame: 0,
+  plan: 1,
+  from: 1,
+  custom: 2,
   missing: 3,
 };
 const sortCost = (e: Estimate) =>
   e.kind === 'plan' || e.kind === 'from' ? e.cost : 0;
 
-// Priced plans by cost, then custom quotes, then free tools, then unpriced ones.
+// Cheapest first: tools that cost only CI time, priced plans by cost, custom quotes, then unpriced ones.
 export const compareEstimates = (a: Estimate, b: Estimate) =>
   SORT_GROUPS[a.kind] - SORT_GROUPS[b.kind] || sortCost(a) - sortCost(b);
 
 // What a row prints for an estimate.
 export interface EstimateView {
+  // the row's price column: a short price and one line under it
+  short: string;
+  shortNote?: string;
   price: string;
   priceDetail?: string;
   plan?: string;
@@ -230,21 +233,31 @@ const describeEstimate = (
   pricing: Pricing | undefined,
   totals: CostTotals,
 ): EstimateView => {
+  const ciShort = `about ${formatMoney(totals.ciCost)} of CI time`;
   const ciTime = `about ${formatMoney(totals.ciCost)} for ${formatCount(totals.ciMinutes)} CI minutes`;
   switch (estimate.kind) {
     case 'plan':
       return describePlan(estimate, pricing!, totals);
     case 'from':
       return {
+        short: `from ${formatMoney(estimate.cost)}`,
+        shortNote: `a month · ${estimate.plan.name}`,
         price: `from ${formatMoney(estimate.cost)}`,
         priceDetail: `entry price only${estimate.billedYearly ? ', billed yearly' : ''}; see the pricing page`,
         plan: estimate.plan.name,
         planDetail: estimate.plan.notes?.[0] ?? 'not metered per screenshot',
       };
     case 'custom':
-      return { price: 'custom quote', priceDetail: estimate.reason };
+      return {
+        short: 'custom quote',
+        shortNote: estimate.reason,
+        price: 'custom quote',
+        priceDetail: estimate.reason,
+      };
     case 'pixsame':
       return {
+        short: 'free',
+        shortNote: ciShort,
         price: 'free, CI time only',
         priceDetail: ciTime,
         plan: 'Local plugin',
@@ -252,12 +265,18 @@ const describeEstimate = (
       };
     case 'missing':
       return {
+        short: 'no pricing data',
         price: 'no pricing data',
         priceDetail:
           'this tool is not free, but no pricing file lists its plans yet',
       };
     case 'free':
-      return { price: 'free, CI time only', priceDetail: ciTime };
+      return {
+        short: 'free',
+        shortNote: ciShort,
+        price: 'free, CI time only',
+        priceDetail: ciTime,
+      };
   }
 };
 
@@ -276,6 +295,8 @@ const describePlan = (
     : undefined;
   const freeTier = estimate.cost === 0 ? 'free tier' : undefined;
   return {
+    short: formatMoney(estimate.cost),
+    shortNote: `a month · ${plan.name}`,
     price: formatMoney(estimate.cost),
     priceDetail: overage ?? freeTier,
     plan: plan.name,

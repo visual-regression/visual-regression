@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The comparison on /compare: one list. The four questions and the controls
-// under them filter it, and the cost estimate is an optional part of each row.
+// under them filter it; every row carries a cost estimate unless prices are hidden.
 const { data: tools } = await useAsyncData('tools', () =>
   queryCollection('tools').all(),
 );
@@ -54,7 +54,7 @@ const rows = computed(() => {
     a.name.localeCompare(b.name),
   );
   const estimates = costs.value;
-  if (!estimates) return byName;
+  if (!estimates || filters.value.sort === 'name') return byName;
   return byName.sort((a, b) =>
     compareEstimates(
       estimates[toolSlug(a)]!.estimate,
@@ -63,13 +63,17 @@ const rows = computed(() => {
   );
 });
 
-const filtered = computed(
-  () =>
-    filtersToQuery({ ...filters.value, showCost: false }).toString() !== '',
-);
+// the estimate's settings are not filters: "Reset filters" leaves them alone
+const filtered = computed(() => {
+  const { showCost, sort, cost } = defaultFilters();
+  return (
+    filtersToQuery({ ...filters.value, showCost, sort, cost }).toString() !==
+    ''
+  );
+});
 const resetFilters = () => {
-  const { showCost, cost } = filters.value;
-  filters.value = { ...defaultFilters(), showCost, cost };
+  const { showCost, sort, cost } = filters.value;
+  filters.value = { ...defaultFilters(), showCost, sort, cost };
 };
 
 // The page is prerendered without a query, so the address is read after hydration.
@@ -121,10 +125,9 @@ watch(
         v-model="filters.showUnmaintained"
         :label="`Show unmaintained tools (${unmaintained.length})`"
       />
-      <USwitch v-model="filters.showCost" label="Estimate the cost" />
     </div>
 
-    <CostCalculator v-if="filters.showCost" v-model="filters.cost" />
+    <CostCalculator v-model="filters.cost" v-model:show="filters.showCost" />
 
     <div class="rounded-lg border border-default">
       <p
@@ -134,21 +137,33 @@ watch(
           >{{ rows.length }} of {{ all.length }} tools</span
         >
         <span class="text-xs text-muted"
-          >{{ answered }} of {{ QUESTIONS.length }} questions answered<template
-            v-if="costs"
+          >{{ answered }} of {{ QUESTIONS.length }} questions answered</span
+        >
+        <span class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+          <UButton
+            v-if="filtered"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            @click="resetFilters"
+            >Reset filters</UButton
           >
-            · sorted by estimated cost</template
-          ></span
-        >
-        <UButton
-          v-if="filtered"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          class="ml-auto"
-          @click="resetFilters"
-          >Reset filters</UButton
-        >
+          <label v-if="costs" class="flex items-center gap-1.5 text-xs">
+            <span class="text-muted">Sort by</span>
+            <USelect
+              v-model="filters.sort"
+              size="xs"
+              :items="
+                Object.entries(TOOL_SORTS).map(([value, label]) => ({
+                  label,
+                  value,
+                }))
+              "
+              class="w-36"
+              aria-label="Sort by"
+            />
+          </label>
+        </span>
       </p>
       <ToolList
         v-if="rows.length"
