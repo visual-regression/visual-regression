@@ -1,7 +1,7 @@
 // The examples the tool offers: the eight pairs of the guide, in its order,
 // with the numbers measured there (data/diff-examples.json,
-// scripts/make-diff-examples.mjs). The first one loads when the page opens
-// without a pair in its address.
+// scripts/make-diff-examples.mjs). None loads on its own: the page offers the
+// first one in a banner.
 export interface Preset {
   id: string;
   label: string;
