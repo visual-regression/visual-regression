@@ -42,7 +42,7 @@
     "tailwindcss": "4.3.5",
     "tmp-promise": "3.0.3",
     "typescript": "6.0.3",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vite-plugin-singlefile": "2.3.4",
     "vitest": "4.1.12",
     "vue": "3.5.47"
