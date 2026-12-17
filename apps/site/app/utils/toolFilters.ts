@@ -130,8 +130,12 @@ export interface CompareFilters {
   onlyOpenSource: boolean;
   showUnmaintained: boolean;
   showCost: boolean;
+  sort: ToolSort;
   cost: CostInputs;
 }
+
+export const TOOL_SORTS = { cost: 'Estimated cost', name: 'Name' } as const;
+export type ToolSort = keyof typeof TOOL_SORTS;
 
 export const defaultFilters = (): CompareFilters => ({
   answers: Object.fromEntries(QUESTIONS.map((q) => [q.key, NO_ANSWER])),
@@ -139,7 +143,8 @@ export const defaultFilters = (): CompareFilters => ({
   onlyManifest: false,
   onlyOpenSource: false,
   showUnmaintained: false,
-  showCost: false,
+  showCost: true,
+  sort: 'cost',
   cost: defaultCostInputs(),
 });
 
@@ -196,7 +201,6 @@ const FLAGS = {
   onlyManifest: 'manifest',
   onlyOpenSource: 'oss',
   showUnmaintained: 'unmaintained',
-  showCost: 'cost',
 } as const;
 
 const COST_PARAMS = {
@@ -226,7 +230,12 @@ export const filtersToQuery = (filters: CompareFilters) => {
   for (const [field, param] of entries(FLAGS)) {
     if (filters[field]) query.set(param, '1');
   }
-  if (!filters.showCost) return query;
+  // prices show unless the address says `cost=0`
+  if (!filters.showCost) {
+    query.set('cost', '0');
+    return query;
+  }
+  if (filters.sort !== defaults.sort) query.set('sort', filters.sort);
 
   const direct = filters.cost.countMode === 'direct';
   for (const [field, param] of entries(COST_PARAMS)) {
@@ -253,6 +262,9 @@ export const filtersFromQuery = (query: Query): CompareFilters => {
   for (const [field, param] of entries(FLAGS)) {
     filters[field] = query[param] === '1';
   }
+  filters.showCost = query.cost !== '0';
+  if (Object.hasOwn(TOOL_SORTS, String(query.sort ?? '')))
+    filters.sort = query.sort as ToolSort;
   for (const [field, param] of entries(COST_PARAMS)) {
     const value = Number(query[param]);
     const given = typeof query[param] === 'string' && query[param] !== '';

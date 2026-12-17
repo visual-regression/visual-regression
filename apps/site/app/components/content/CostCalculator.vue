@@ -1,13 +1,70 @@
 <script setup lang="ts">
-// The inputs of the cost estimate on /compare. The estimate itself is a
-// column of the comparison list; the arithmetic is in `utils/toolCost.ts`.
+// The cost estimate's bar on /compare: it says which volume the prices in the
+// list are for, and opens to the inputs. The estimate itself is a column of
+// the list; the arithmetic is in `utils/toolCost.ts`.
 const inputs = defineModel<CostInputs>({ required: true });
+const show = defineModel<boolean>('show', { required: true });
 const totals = computed(() => costTotals(inputs.value));
+const settingsOpen = ref(false);
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="rounded-lg border border-default p-4">
+  <p
+    v-if="!show"
+    class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-default px-4 py-2.5 text-sm text-muted"
+  >
+    Prices are hidden.
+    <UButton
+      size="xs"
+      color="neutral"
+      variant="subtle"
+      class="ml-auto"
+      @click="show = true"
+      >Show estimated prices</UButton
+    >
+  </p>
+  <details
+    v-else
+    class="rounded-lg border border-primary/40 bg-primary/5"
+    @toggle="settingsOpen = ($event.target as HTMLDetailsElement).open"
+  >
+    <summary
+      class="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-4 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden"
+    >
+      <UIcon
+        name="i-lucide-calculator"
+        class="size-4 shrink-0 text-primary"
+        aria-hidden="true"
+      />
+      <span class="min-w-0 flex-1 basis-48">
+        Prices for
+        <strong class="text-highlighted"
+          >{{ formatCount(totals.volume) }} screenshots a month</strong
+        >
+        and
+        <strong class="text-highlighted"
+          >{{ formatCount(totals.seats) }}
+          {{ totals.seats === 1 ? 'reviewer' : 'reviewers' }}</strong
+        >
+        <span class="text-xs text-muted">
+          · {{ formatCount(totals.perRun) }} per run ×
+          {{ formatCount(toAmount(inputs.runsPerDay)) }} runs a day ×
+          {{ formatCount(toAmount(inputs.workingDays)) }} days</span
+        >
+      </span>
+      <span
+        class="ml-auto inline-flex items-center gap-1 rounded-md bg-default px-2.5 py-1 text-xs font-medium text-highlighted ring ring-inset ring-accented"
+      >
+        <UIcon
+          name="i-lucide-chevron-down"
+          class="size-3.5 transition-transform"
+          :class="settingsOpen ? 'rotate-180' : ''"
+          aria-hidden="true"
+        />
+        {{ settingsOpen ? 'Close' : 'Change' }}
+      </span>
+    </summary>
+    <div class="space-y-4 border-t border-primary/20 px-4 py-4">
       <div class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
         <UFormField
           label="Screenshots per test run"
@@ -107,21 +164,16 @@ const totals = computed(() => costTotals(inputs.value));
           />
         </UFormField>
       </div>
-      <p class="mt-4 text-sm">
-        <strong>{{ formatCount(totals.volume) }}</strong> screenshots per month
-        <span class="text-muted"
-          >({{ formatCount(totals.perRun) }} per run ×
-          {{ formatCount(toAmount(inputs.runsPerDay)) }} runs per day ×
-          {{ formatCount(toAmount(inputs.workingDays)) }} days)</span
-        >, about <strong>{{ formatCount(totals.ciMinutes) }}</strong> CI minutes
+      <p class="text-sm">
+        About <strong>{{ formatCount(totals.ciMinutes) }}</strong> CI minutes a
+        month
         <span class="text-muted"
           >({{ formatMoney(totals.ciCost) }} at
           {{ formatRate(toAmount(inputs.ciPerMinute)) }}/min)</span
-        >.
+        >: what a tool that runs on your own CI costs.
       </p>
-    </div>
 
-    <details class="rounded-lg border border-default px-4 py-3 text-sm">
+      <details class="rounded-lg border border-default bg-default px-4 py-3 text-sm">
       <summary class="font-medium">How this is computed</summary>
       <div class="mt-3 space-y-2">
         <p>
@@ -177,7 +229,7 @@ const totals = computed(() => costTotals(inputs.value));
           free trials.
         </p>
       </div>
-    </details>
+      </details>
 
     <p class="text-xs text-muted">
       The numbers come from each vendor's pricing page on the date shown in the
@@ -193,5 +245,17 @@ const totals = computed(() => costTotals(inputs.value));
       >
       if it is wrong.
     </p>
-  </div>
+
+      <p>
+        <UButton
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-eye-off"
+          @click="show = false"
+          >Hide prices</UButton
+        >
+      </p>
+    </div>
+  </details>
 </template>
