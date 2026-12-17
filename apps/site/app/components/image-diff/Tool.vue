@@ -309,6 +309,7 @@ const loadAddresses = async (from: string, to: string, share = true) => {
     fetching.value = false;
   }
 };
+const showExample = () => pickPreset(presets[0]!);
 const pickPreset = async (item: Preset) => {
   await loadAddresses(item.a, item.b);
   preset.value = loadError.value ? null : item.id;
@@ -344,12 +345,6 @@ onMounted(async () => {
     // this site's own addresses (the examples) load at once; a third party only after the notice
     if (sameOrigin(from) && sameOrigin(to)) await loadAddresses(from, to);
     else waiting.value = { a: from, b: to };
-  } else {
-    // no pair in the address: the first example, so the page is never empty
-    // (the address stays clean, a preset button puts the pair in it)
-    const example = presets[0]!;
-    await loadAddresses(example.a, example.b, false);
-    preset.value = loadError.value ? null : example.id;
   }
   const { DiffWorker } = await import('~/lib/image-diff/worker-client');
   if (unmounted) return;
@@ -391,7 +386,32 @@ const presetHint = computed(
   <ClientOnly>
     <div class="not-prose space-y-3">
       <!-- examples, size handling and addresses: one strip -->
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <div
+        v-if="!preset && !ready"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-default bg-elevated px-3 py-2 text-sm"
+        role="region"
+        aria-label="Example"
+      >
+        <UIcon
+          name="i-lucide-images"
+          class="size-4 shrink-0 text-muted"
+          aria-hidden="true"
+        />
+        <span>
+          No images at hand? Eight example pairs show what each algorithm makes
+          of a typical difference.
+        </span>
+        <UButton
+          size="xs"
+          color="neutral"
+          class="ml-auto"
+          :loading="fetching"
+          @click="showExample"
+        >
+          Load an example
+        </UButton>
+      </div>
+      <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <div
           role="group"
           aria-label="Examples"
