@@ -1,0 +1,27 @@
+name: PixelPermit
+website: https://pixelpermit.de
+summary: Hosted review service for Playwright screenshot tests that posts a check and review threads on GitHub pull requests and GitLab merge requests, with an approval step before a GitLab production deploy.
+category: hosted-review
+openSource: false
+selfHostable: false
+hosting: cloud
+runners:
+  - Playwright
+diffEngine: On GitHub, Playwright's own toHaveScreenshot comparison in the repository's CI against baseline snapshots restored from the pull request base commit; on GitLab, a pixel-by-pixel comparison with zero tolerance compares the committed snapshot files of the baseline and candidate commits, and Playwright screenshot failures are added on merge requests. The service hosts a web report with reference, current and diff images
+reviewSurface:
+  - pr
+  - web-app
+baselineStorage: repo
+pricingModel: custom
+machineReadableResults: json-report
+manifestSupport: none
+notes:
+  - Flat price per repository with no screenshot quota and no per-seat price; the calculator shows the entry price only.
+  - The GitHub Action pixelpermit/pixelpermit-action is public; the review service itself is not open source.
+  - The review service runs on a VPS in Germany; review reports stay available for 30 days from the last identical comparison.
+  - On GitLab merge requests, PixelPermit opens resolvable discussions for changed screenshots; the release workflow on the protected default branch runs through a remote CI include and needs approval before production deployment. On GitHub the check and review threads appear on the pull request.
+lastVerified: '2026-12-16'
+sources:
+  - https://pixelpermit.de/llms-full.txt
+  - https://github.com/pixelpermit/pixelpermit-action
+  - https://pixelpermit.de/en/playwright-visual-regression

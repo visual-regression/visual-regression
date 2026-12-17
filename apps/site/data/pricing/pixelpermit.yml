@@ -1,0 +1,19 @@
+tool: pixelpermit
+pricingPage: https://pixelpermit.de/en/
+currency: EUR
+fetchedAt: '2026-12-16'
+pageHash: 5bc78da973ec409a636889dfdd097866dee3ff3099b2f82b25e675ac2be961d2
+unit: custom
+plans:
+  - name: Per repository
+    monthly: 50
+    annualMonthly: null
+    included:
+      snapshots: null
+      seats: null
+    overage: null
+    notes:
+      - Free for 14 days, then EUR 50 per month per repository plus applicable taxes; no screenshot quota and no per-seat price. Cancel before the trial ends to avoid a charge.
+confidence: high
+notes:
+  - PixelPermit does not meter screenshots or seats; the price is per licensed repository, so the calculator shows this single price.
