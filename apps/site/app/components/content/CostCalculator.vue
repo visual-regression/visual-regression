@@ -200,6 +200,13 @@ const settingsOpen = ref(false);
           price, the row says "billed yearly".
         </p>
         <p>
+          <strong>Currency.</strong> Each price is shown in the currency of
+          its pricing file: dollars as "$", any other currency with its code
+          (for example "EUR 50"). Amounts in different currencies are not
+          converted or compared: rows priced in USD are ranked by cost first,
+          and each other currency follows in a group of its own.
+        </p>
+        <p>
           <strong>Entry price only.</strong> Vendors that meter something else
           (checkpoints, hosted devices) show their cheapest paid plan as
           "from", because the volume above does not map to their unit.

@@ -77,6 +77,7 @@ interface PlanEstimate {
   kind: 'plan';
   plan: Plan;
   cost: number;
+  currency: string;
   billedYearly: boolean;
   over: number;
   overCost: number;
@@ -84,7 +85,13 @@ interface PlanEstimate {
 
 export type Estimate =
   | PlanEstimate
-  | { kind: 'from'; plan: Plan; cost: number; billedYearly: boolean }
+  | {
+      kind: 'from';
+      plan: Plan;
+      cost: number;
+      currency: string;
+      billedYearly: boolean;
+    }
   | { kind: 'custom'; reason: string }
   | { kind: 'free' }
   | { kind: 'missing' }
@@ -101,6 +108,12 @@ const estimateFor = (
   if (!pricing) return { kind: 'missing' };
   return fit(pricing, totals.volume, totals.seats);
 };
+
+// The pricing file's ISO 4217 code; the schema guarantees three letters.
+const currencyOf = (p: Pricing) => p.currency.toUpperCase();
+// Prices from a vendor in the reference currency are ranked by amount; amounts in any other
+// currency are never compared with them, so each currency is sorted in a band of its own.
+export const REFERENCE_CURRENCY = 'USD';
 
 const priceOf = (plan: Plan) => plan.monthly ?? plan.annualMonthly ?? null;
 const billedYearly = (plan: Plan) =>
@@ -145,6 +158,7 @@ const entryPrice = (p: Pricing): Estimate => {
     kind: 'from',
     plan: paid,
     cost: priceOf(paid)!,
+    currency: currencyOf(p),
     billedYearly: billedYearly(paid),
   };
 };
@@ -160,6 +174,7 @@ const planCandidate = (
   const base = {
     kind: 'plan',
     plan,
+    currency: currencyOf(p),
     billedYearly: billedYearly(plan),
   } as const;
   if (p.unit === 'seat') {
@@ -186,10 +201,30 @@ const SORT_GROUPS: Record<Estimate['kind'], number> = {
 };
 const sortCost = (e: Estimate) =>
   e.kind === 'plan' || e.kind === 'from' ? e.cost : 0;
+// USD first, then other currencies by code; only equal currencies are compared by amount.
+const sortCurrency = (e: Estimate) =>
+  e.kind === 'plan' || e.kind === 'from' ? e.currency : '';
+const compareCurrency = (a: string, b: string) => {
+  if (a === b) return 0;
+  if (a === REFERENCE_CURRENCY) return -1;
+  if (b === REFERENCE_CURRENCY) return 1;
+  return a < b ? -1 : 1;
+};
 
 // Cheapest first: tools that cost only CI time, priced plans by cost, custom quotes, then unpriced ones.
+// Priced plans in another currency than USD follow the USD ones, each currency sorted on its own.
 export const compareEstimates = (a: Estimate, b: Estimate) =>
-  SORT_GROUPS[a.kind] - SORT_GROUPS[b.kind] || sortCost(a) - sortCost(b);
+  SORT_GROUPS[a.kind] - SORT_GROUPS[b.kind] ||
+  compareCurrency(sortCurrency(a), sortCurrency(b)) ||
+  sortCost(a) - sortCost(b);
+
+// Printed under a price that is not in USD, so the row is not read as dollars or ranked as such.
+const currencyNote = (currency: string) =>
+  currency === REFERENCE_CURRENCY
+    ? undefined
+    : `priced in ${currency}, not ranked against USD prices`;
+const joinNotes = (...notes: (string | undefined)[]) =>
+  notes.filter(Boolean).join('; ') || undefined;
 
 // What a row prints for an estimate.
 export interface EstimateView {
@@ -240,10 +275,13 @@ const describeEstimate = (
       return describePlan(estimate, pricing!, totals);
     case 'from':
       return {
-        short: `from ${formatMoney(estimate.cost)}`,
+        short: `from ${formatMoney(estimate.cost, estimate.currency)}`,
         shortNote: `a month · ${estimate.plan.name}`,
-        price: `from ${formatMoney(estimate.cost)}`,
-        priceDetail: `entry price only${estimate.billedYearly ? ', billed yearly' : ''}; see the pricing page`,
+        price: `from ${formatMoney(estimate.cost, estimate.currency)}`,
+        priceDetail: joinNotes(
+          `entry price only${estimate.billedYearly ? ', billed yearly' : ''}; see the pricing page`,
+          currencyNote(estimate.currency),
+        ),
         plan: estimate.plan.name,
         planDetail: estimate.plan.notes?.[0] ?? 'not metered per screenshot',
       };
@@ -285,45 +323,52 @@ const describePlan = (
   pricing: Pricing,
   totals: CostTotals,
 ): EstimateView => {
-  const { plan } = estimate;
+  const { plan, currency } = estimate;
+  const money = (value: number) => formatMoney(value, currency);
   const included =
     pricing.unit === 'seat'
-      ? `${formatMoney(priceOf(plan)!)} per seat × ${formatCount(totals.seats)}`
+      ? `${money(priceOf(plan)!)} per seat × ${formatCount(totals.seats)}`
       : `${formatCount(plan.included?.snapshots ?? 0)} ${pricing.unit}s included`;
   const overage = estimate.over
-    ? `includes ${formatMoney(estimate.overCost)} overage for ${formatCount(estimate.over)} ${pricing.unit}s over the plan`
+    ? `includes ${money(estimate.overCost)} overage for ${formatCount(estimate.over)} ${pricing.unit}s over the plan`
     : undefined;
   const freeTier = estimate.cost === 0 ? 'free tier' : undefined;
   return {
-    short: formatMoney(estimate.cost),
+    short: money(estimate.cost),
     shortNote: `a month · ${plan.name}`,
-    price: formatMoney(estimate.cost),
-    priceDetail: overage ?? freeTier,
+    price: money(estimate.cost),
+    priceDetail: joinNotes(overage ?? freeTier, currencyNote(currency)),
     plan: plan.name,
     planDetail: included + yearlyNote(estimate),
   };
 };
 
-const yearlyNote = ({ plan, billedYearly }: PlanEstimate) => {
+const yearlyNote = ({ plan, billedYearly, currency }: PlanEstimate) => {
   if (billedYearly) return ' · billed yearly';
   if (plan.annualMonthly == null) return '';
-  return ` · ${formatMoney(plan.annualMonthly)} when billed yearly`;
+  return ` · ${formatMoney(plan.annualMonthly, currency)} when billed yearly`;
 };
 
-export const formatMoney = (value: number) =>
+// Money in an ISO 4217 currency. Dollars keep the "$" sign; every other currency prints its
+// code ("EUR 50"), because a bare "€" or "kr" would hide which prices are not comparable.
+const formatCurrency = (
+  value: number,
+  currency: string,
+  maximumFractionDigits: number,
+) =>
   value.toLocaleString('en-US', {
     style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: value > 0 && value < 10 ? 2 : 0,
+    currency,
+    currencyDisplay: currency === REFERENCE_CURRENCY ? 'symbol' : 'code',
+    maximumFractionDigits,
   });
 
+export const formatMoney = (value: number, currency = REFERENCE_CURRENCY) =>
+  formatCurrency(value, currency, value > 0 && value < 10 ? 2 : 0);
+
 // Per-minute rates are fractions of a cent: keep up to four decimals.
-export const formatRate = (value: number) =>
-  value.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 4,
-  });
+export const formatRate = (value: number, currency = REFERENCE_CURRENCY) =>
+  formatCurrency(value, currency, 4);
 
 export const formatCount = (value: number) =>
   Math.round(value).toLocaleString('en-US');
