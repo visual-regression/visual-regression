@@ -1,0 +1,28 @@
+name: PixelPermit
+website: https://pixelpermit.de
+summary: Hosted review service for Playwright screenshot tests that posts a check and review threads on GitHub pull requests and GitLab merge requests, with an approval step before a GitLab production deploy.
+category: hosted-review
+openSource: false
+selfHostable: false
+hosting: cloud
+runners:
+  - Playwright
+diffEngine: Playwright toHaveScreenshot comparisons in CI against approved baselines. On GitHub the public action compares those screenshots with the pull request base commit and PixelPermit hosts the web comparison report with review threads; on GitLab the remote CI template runs the comparison and requires visual approval before production deployment.
+reviewSurface:
+  - pr
+  - web-app
+baselineStorage: repo
+pricingModel: custom
+machineReadableResults: json-report
+manifestSupport: none
+notes:
+  - Flat price per repository with no screenshot quota and no per-seat price; the calculator shows the entry price only.
+  - The GitHub Action pixelpermit/pixelpermit-action is public; the review service itself is not open source.
+  - The review service runs on a VPS in Germany. GitHub comparison reports with embedded screenshots expire 30 days after the last identical comparison and are deleted automatically. GitLab screenshots stay in the customer's own GitLab project as CI job artifacts; the remote template sets expire_in to 30 days and access to developer.
+  - On GitLab, copy the remote include from https://review.pixelpermit.de/templates/gitlab-production.yml into .gitlab-ci.yml. Merge requests can open review threads; enable All threads must be resolved to block merging while they are open. The release workflow on the protected default branch needs visual approval before production deployment. On GitHub the check and review threads appear on the pull request.
+lastVerified: '2026-12-22'
+sources:
+  - https://pixelpermit.de/llms-full.txt
+  - https://github.com/pixelpermit/pixelpermit-action
+  - https://pixelpermit.de/en/playwright-visual-regression
+  - https://review.pixelpermit.de/templates/gitlab-production.yml
