@@ -6,18 +6,15 @@
   "packages": {
     "packages/visual-regression-manifest": {
       "path": "packages/visual-regression-manifest",
-      "component": "visual-regression-manifest",
-      "release-as": "1.0.0"
+      "component": "visual-regression-manifest"
     },
     "packages/visual-regression-viewer": {
       "path": "packages/visual-regression-viewer",
-      "component": "visual-regression-viewer",
-      "release-as": "1.0.0"
+      "component": "visual-regression-viewer"
     },
     "packages/visual-regression-compare": {
       "path": "packages/visual-regression-compare",
-      "component": "visual-regression-compare",
-      "release-as": "1.0.0"
+      "component": "visual-regression-compare"
     }
   }
 }
