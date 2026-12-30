@@ -544,7 +544,9 @@ describe('plugins and reporters', () => {
   it('closes once', async () => {
     const comparer = make();
     const first = await comparer.close();
-    expect(await comparer.close()).toEqual(first);
+    // `toJSON` stamps `updatedAt` on every call, so two closes can land in different milliseconds.
+    const second = await comparer.close();
+    expect({ ...second, updatedAt: '' }).toEqual({ ...first, updatedAt: '' });
     expect(fs.existsSync(comparer.writer.filePath)).toBe(true);
   });
 });
